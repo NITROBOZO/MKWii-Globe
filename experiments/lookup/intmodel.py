@@ -57,6 +57,13 @@ def grid_uv(U16, V16, M, step):
         if cols.size:
             Uu[y, :cols[0]] = Uu[y, cols[0]]; Uu[y, cols[-1] + 1:] = Uu[y, cols[-1]]
             Vf[y, :cols[0]] = Vf[y, cols[0]]; Vf[y, cols[-1] + 1:] = Vf[y, cols[-1]]
+    # Rows entirely outside the globe (above the north pole / below the south pole) copy the
+    # nearest covered row, so edge triangles never interpolate across the whole map (polar specks).
+    _cov = np.nonzero(M.any(1))[0]
+    for _y in range(H):
+        if not M[_y].any():
+            _src = _cov[np.argmin(np.abs(_cov - _y))]
+            Uu[_y] = Uu[_src]; Vf[_y] = Vf[_src]
     gy = np.arange(0, H + 1, step).clip(max=H - 1); gx = np.arange(0, W + 1, step).clip(max=W - 1)
     GU, GV = Uu[np.ix_(gy, gx)], Vf[np.ix_(gy, gx)]
     yy, xx = np.mgrid[:H, :W]

@@ -109,6 +109,13 @@ def display_lists(U16, V16, M):
         if c.size:
             Uu[y, :c[0]] = Uu[y, c[0]]; Uu[y, c[-1] + 1:] = Uu[y, c[-1]]
             Vf[y, :c[0]] = Vf[y, c[0]]; Vf[y, c[-1] + 1:] = Vf[y, c[-1]]
+    # Rows entirely outside the globe (above the north pole / below the south pole) copy the
+    # nearest covered row, so edge triangles never interpolate across the whole map (polar specks).
+    _cov = np.nonzero(M.any(1))[0]
+    for _y in range(I.H):
+        if not M[_y].any():
+            _src = _cov[np.argmin(np.abs(_cov - _y))]
+            Uu[_y] = Uu[_src]; Vf[_y] = Vf[_src]
     Uu -= np.floor(Uu.min() / 65536) * 65536          # keep s in [0, 2)
     cols, rows = I.W // STEP + 1, I.H // STEP + 1
     S = np.zeros((rows, cols), np.int32); T = np.zeros((rows, cols), np.int32)
@@ -129,6 +136,37 @@ def display_lists(U16, V16, M):
     return align32(bytes(bg)), align32(bytes(mesh)), len(bg), len(mesh)
 
 
+# Earth map mipmaps (fix for single-pixel "green dot" aliasing at the rim: near the limb one
+# screen pixel covers a wide strip of the planet, which a single bilinear sample cannot average).
+EARTH_MIP_LEVELS = 10                 # 512x256 ... 1x1
+EARTH_LOD_BIAS = -1.0                 # chosen in simulation: best PSNR, no rim specks, no over-blur
+
+
+def rgb565_mip_chain(map565):
+    """All mip levels, each RGB565 4x4-tiled and padded to whole tiles (GX texture layout)."""
+    lvl = I.expand(map565).astype(np.float64)
+    out = b''
+    for L in range(EARTH_MIP_LEVELS):
+        h, w = lvl.shape[:2]
+        assert (w, h) == (max(1, 512 >> L), max(1, 256 >> L))
+        q = np.clip(np.round(lvl), 0, 255).astype(np.int32)
+        v = ((q[..., 0] >> 3) << 11) | ((q[..., 1] >> 2) << 5) | (q[..., 2] >> 3)
+        th, tw = -(-h // 4), -(-w // 4)
+        pad = np.zeros((th * 4, tw * 4), np.int32); pad[:h, :w] = v
+        out += pad.reshape(th, 4, tw, 4).transpose(0, 2, 1, 3).reshape(-1).astype('>u2').tobytes()
+        if h > 1 or w > 1:
+            lvl = lvl.reshape(max(1, h // 2), h // max(1, h // 2), max(1, w // 2), w // max(1, w // 2), 3).mean((1, 3))
+    assert len(out[:512 * 256 * 2]) == 512 * 256 * 2
+    return out
+
+
+def F(x):
+    """IEEE bits of a float script argument (only words 6/7 of GXInitTexObjLOD are read as floats)."""
+    bits = struct.unpack('>I', struct.pack('>f', x))[0]
+    assert bits >> 28 not in (0xA, 0xB) or (bits & 0xFF) < 5, 'float word would be rejected as a bad object tag'
+    return bits
+
+
 def build_asset(base_cmpr, fmt=6):
     a8, b8, U16, V16, map565, M = I.load_model()
     # initial wallpaper = what the renderer draws at phase 0 (static outside the crop)
@@ -138,7 +176,7 @@ def build_asset(base_cmpr, fmt=6):
     full[40:344, 144:368] = I.render_int(a8, b8, U16, V16, map565, 0).astype(np.uint8)
     tpl_data = rgb565_image_tiles(full) if fmt == 4 else rgba8_tiles(full, 512, 384)
     bg = base_cmpr; assert len(bg) == 98304
-    earth = rgb565_tiles(map565)
+    earth = rgb565_mip_chain(map565)
     gain = rgba8_tiles(np.clip(a8, 0, 255).astype(np.uint8), 224, 304)
     offset = rgba8_tiles(np.clip(b8 + 128, 0, 255).astype(np.uint8), 224, 304)
     dl_bg, dl_mesh, nbg, nmesh = display_lists(U16, V16, M)
@@ -182,7 +220,8 @@ def glbg_block(tpl_len, parts, dl_sizes):
     for n, m in mats.items():
         offs[n] = off; body += m; off += len(m)
     init = script([('GXInitTexObj', B(0), A(offs['bg']), 512, 384, 14, 0, 0, 0), ('GXInitTexObjLOD', B(0), 0, 0, 0, 0, 0),
-                   ('GXInitTexObj', B(1), A(offs['earth']), 512, 256, 4, 1, 0, 0), ('GXInitTexObjLOD', B(1), 1, 1, 0, 0, 0),
+                   ('GXInitTexObj', B(1), A(offs['earth']), 512, 256, 4, 1, 0, 1),
+                   ('GXInitTexObjLOD', B(1), 5, 1, 0, 0, 0, F(EARTH_MIP_LEVELS - 1), F(EARTH_LOD_BIAS)),  # LIN_MIP_LIN
                    ('GXInitTexObj', B(2), A(offs['gain']), 224, 304, 6, 0, 0, 0), ('GXInitTexObjLOD', B(2), 0, 0, 0, 0, 0),
                    ('GXInitTexObj', B(3), A(offs['offset']), 224, 304, 6, 0, 0, 0), ('GXInitTexObjLOD', B(3), 0, 0, 0, 0, 0)])
     draw = [('GXSetScissor', 0, 0, 512, 384), ('GXSetProjection', A(offs['proj']), 1),
