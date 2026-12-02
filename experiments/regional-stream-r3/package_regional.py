@@ -17,7 +17,7 @@ from brfnt import Font
 
 NAME = 'MKWii Globe - Stereo Stream r3 - Wii and vWii 4.3'
 OUT = ROOT/'dist'
-GUIDE = "MKWii Globe Stereo Stream r3\nWii and vWii 4.3 | 16:9\n\nUse the files for your exact console, region, and System Menu version.\nSee COMPATIBILITY.md for the test results.\n\nBefore installing\nCopy the matching CSMs to SD:/themes/. Back up SD:/apps/priiloader/hacks_hash.ini,\nthen append the supplied hack section for your version. Preserve unrelated entries\nand keep the patch lines intact. If you already have this exact section, replace\nthat section only.\n\nInstall\n1. Open the Homebrew Channel and launch CSM Installer.\n2. Install the matching animated CSM. Decline the optional 43DB patch.\n3. Go straight to Priiloader before booting the System Menu. Open System Menu\n   Hacks, enable the matching MKWii Globe Stereo Stream r3 TEST entry, and save the settings.\n   Then launch the System Menu from Priiloader.\n\nSwitching from another animated theme\nInstall the matching STATIC CSM while the old player hack is still enabled.\nDisable the old player and save in Priiloader before following the steps above.\n\nRemoving the theme\nInstall the matching STATIC CSM while the r3 hack is still enabled. Then open\nPriiloader, disable the r3 hack, and save settings.\n\nOlder menus and 4:3 are outside this release's support scope.\n"
+GUIDE = "MKWii Globe Stereo Stream r3\nWii and vWii 4.3 | 16:9\n\nUse the files for your exact console, region, and System Menu version.\nSee COMPATIBILITY.md for the test results.\n\nAudio update: removes 0.88 seconds of quiet lead-in. Existing r3 users only\nneed to reinstall the updated CSM with their matching r3 hack enabled.\n\nBefore installing\nCopy the matching CSMs to SD:/themes/. Back up SD:/apps/priiloader/hacks_hash.ini,\nthen append the supplied hack section for your version. Preserve unrelated entries\nand keep the patch lines intact. If you already have this exact section, replace\nthat section only.\n\nInstall\n1. Open the Homebrew Channel and launch CSM Installer.\n2. Install the matching animated CSM. Decline the optional 43DB patch.\n3. Go straight to Priiloader before booting the System Menu. Open System Menu\n   Hacks, enable the matching MKWii Globe Stereo Stream r3 TEST entry, and save the settings.\n   Then launch the System Menu from Priiloader.\n\nSwitching from another animated theme\nInstall the matching STATIC CSM while the old player hack is still enabled.\nDisable the old player and save in Priiloader before following the steps above.\n\nRemoving the theme\nInstall the matching STATIC CSM while the r3 hack is still enabled. Then open\nPriiloader, disable the r3 hack, and save settings.\n\nOlder menus and 4:3 are outside this release's support scope.\n"
 DISPLAY = {'JPN':'4.3J','USA':'4.3U','EUR':'4.3E','KOR':'4.3K'}
 files = {'README.txt':GUIDE.encode()}
 compat = ['| Console | Region | Menu | Internal version | Priiloader | Dolphin | Real hardware |',
@@ -76,6 +76,7 @@ for profile, (_,version,region,console) in PROFILES.items():
     files[f'{profile}/MKWii Globe - ADD TO hacks_hash.ini.txt'] = ini
     smoke_path = path/'dolphin-smoke.json'
     smoke = json.loads(smoke_path.read_text()) if smoke_path.exists() else {}
+    assert smoke.get('pass'), f'Missing successful current startup check for {profile}'
     dolphin = 'Startup, playback and heap check passed' if smoke.get('pass') else 'Runtime confirmation pending'
     loop_path = path/'dolphin-loop.json'
     loop = json.loads(loop_path.read_text()) if loop_path.exists() else {}
@@ -86,16 +87,10 @@ for profile, (_,version,region,console) in PROFILES.items():
     hardware = 'Pending'
     if profile=='vwii-610-eur':
         old = ROOT/'experiments/hardware-stream-r3'
-        assert (old/'build-v610'/report['csm']).read_bytes()==csm
-        assert (old/'build-v610/MKWii Globe - ADD TO hacks_hash.ini.txt').read_bytes()==ini
         hardware_data = json.loads((old/'hardware-confirmation.json').read_text())
-        assert hardware_data['csm_sha256']==report['csm_sha256']
-        report['owner_hardware_report'] = hardware_data
-        report['v610_full_loop'] = json.loads((old/'full-loop-validation.json').read_text())
-        hardware = 'Owner confirmed sustained music playback'
+        report['previous_r3_hardware_report'] = hardware_data
+        hardware = 'Previous r3 playback confirmed; earlier-start timing awaits hardware check'
         report['hardware_status'] = hardware
-        if not loop.get('pass'):
-            dolphin = 'Startup, full music loop and heap check passed'
     validation[profile] = {'build':report,'dolphin_smoke':smoke,'dolphin_loop':loop}
     compat.append(f'| {console} | {region} | {DISPLAY[region]} | {version} | 11 hooks and payload passed | {dolphin} | {hardware} |')
 
@@ -108,10 +103,10 @@ nl=chr(10)
 files['COMPATIBILITY.md'] = (nl.join(compat)+nl*2+
     'Regional Dolphin checks cover the channel grid, active GPU rendering, stereo NAND reads and APP heap totals. '
     'Localized date display, page and board transitions, banner previews, channel launch and return, and the Wii button still need per-profile interactive testing. '
-    'The v610 hardware confirmation covers the earlier one-second music stop.'+nl*2+
+    'The v610 hardware confirmation covers the previous r3 audio. This update trims 0.8798125 seconds of quiet lead-in; its hardware timing awaits confirmation.'+nl*2+
     'Earlier revisions, including Wii System Menu 4.2 and older and vWii revisions below the three listed version numbers, have no r3 build here. '
     'Korean 4.3K is an original Wii profile. Wii mini, modified menus and 4:3 are outside the scope of this release.'+nl).encode()
-files['VALIDATION.json'] = json.dumps({'profiles':validation,'audio_validation':{key:stream_report[key] for key in ('stream_sha256','all_blocks_decode_exact','fresh_seek_checks')}},indent=2).encode()
+files['VALIDATION.json'] = json.dumps({'profiles':validation,'audio_validation':{key:stream_report[key] for key in ('stream_sha256','all_blocks_decode_exact','fresh_seek_checks','lead_in_trim_samples','lead_in_trim_seconds','loop_start_sample','loop_end_sample')}},indent=2).encode()
 files['SHA256SUMS.txt'] = ''.join(hashlib.sha256(data).hexdigest()+'  '+name+nl for name,data in sorted(files.items())).encode()
 zip_path = OUT/(NAME+'.zip')
 temp = zip_path.with_suffix('.tmp')
@@ -126,3 +121,27 @@ with zipfile.ZipFile(temp) as z:
 temp.replace(zip_path)
 print(zip_path)
 print(len(files),'validated entries,',zip_path.stat().st_size,'bytes')
+
+
+# Emit the same validated contents as one standalone ZIP per regional profile.
+for profile, (_, version, region, console) in PROFILES.items():
+    prefix = profile + '/'
+    regional = {name[len(prefix):]: data for name, data in files.items() if name.startswith(prefix)}
+    guide = GUIDE.replace('Wii and vWii 4.3 | 16:9', f'{console} {region} v{version} | 16:9')
+    guide = guide.replace('Install the matching animated CSM.', f'Install MKWii Globe - Stereo Stream r3 v{version} TEST.csm.')
+    guide = guide.replace('the matching MKWii Globe Stereo Stream r3 TEST entry', f'MKWii Globe Stereo Stream r3 v{version} TEST')
+    regional['README.txt'] = guide.encode()
+    regional['COMPATIBILITY.md'] = (nl.join(compat[:2] + [row for row in compat[2:] if f'| {version} |' in row]) + nl + nl + files['COMPATIBILITY.md'].decode().split(nl+nl, 1)[1]).encode()
+    regional['VALIDATION.json'] = json.dumps({'profiles': {profile: validation[profile]}, 'audio_validation': json.loads(files['VALIDATION.json'])['audio_validation']}, indent=2).encode()
+    regional['SHA256SUMS.txt'] = ''.join(hashlib.sha256(data).hexdigest()+'  '+name+nl for name,data in sorted(regional.items())).encode()
+    destination = OUT / f'MKWii Globe - Stereo Stream r3 - {console} {region} v{version}.zip'
+    temp = destination.with_suffix('.tmp')
+    with zipfile.ZipFile(temp, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
+        for name, data in sorted(regional.items()):
+            archive.writestr(name, data)
+    with zipfile.ZipFile(temp) as archive:
+        assert archive.testzip() is None
+        for name, data in regional.items():
+            assert archive.read(name) == data
+    temp.replace(destination)
+    print(destination)

@@ -34,6 +34,13 @@ out[-width:]=a*(1-weight[:,None])+b*weight[:,None]
 out=np.clip(np.rint(out),-32768,32767).astype('<i2')
 def save(name,pcm):
  with wave.open(str(D/name),'wb') as f:f.setnchannels(2);f.setsampwidth(2);f.setframerate(sr);f.writeframes(pcm.astype('<i2').tobytes())
+# Remove the measured quiet lead-in while keeping the repeated phrase intact.
+# Align to a DSP frame so both loop positions retain their frame alignment.
+lead_in_trim = (round(0.88 * sr) // 14) * 14
+assert 0 < lead_in_trim < start < end
+out = out[lead_in_trim:]
+start -= lead_in_trim
+end -= lead_in_trim
 save('wifi-full-no-fade-loop.wav',out)
 # A short audition covers the end, restart and subsequent phrase.
 preview=np.concatenate([out[-4*sr:],out[start:start+7*sr]])
@@ -48,9 +55,9 @@ for pos in (start-1,start,start+1,end-1):
  assert np.array_equal(np.concatenate(list(Brstm.open(file).iter_decoded_blocks(pos,finish))),whole[pos:finish])
 save('loop-join-decoded-preview.wav',np.concatenate([whole[-4*sr:],whole[start:start+7*sr]]))
 # Measure seam against the incoming phrase's natural adjacent-sample change.
-jump=(out[-1].astype(float)-out[start].astype(float));natural=src[start-1]-src[start]
+jump=(out[-1].astype(float)-out[start].astype(float));natural=src[lead_in_trim+start-1]-src[lead_in_trim+start]
 report={'sample_rate':sr,'channels':2,'original_seconds':len(src)/sr,'first_pass_seconds':end/sr,
- 'loop_start_seconds':start/sr,'repeat_seconds':(end-start)/sr,'crossfade_seconds':width/sr,
+ 'lead_in_trim_samples':lead_in_trim,'lead_in_trim_seconds':lead_in_trim/sr, 'loop_start_seconds':start/sr,'repeat_seconds':(end-start)/sr,'crossfade_seconds':width/sr,
  'loop_start_sample':start,'loop_end_sample':end,'source_region_correlation':corr,
  'source_region_level_difference_db':mismatch,'seam_jump_pcm':jump.tolist(),'natural_incoming_jump_pcm':natural.tolist(),
  'all_blocks_decode_exact':True,'fresh_seek_checks':4,'stream_sha256':hashlib.sha256(file.read_bytes()).hexdigest(),

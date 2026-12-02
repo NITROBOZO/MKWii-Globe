@@ -23,7 +23,7 @@ A live rotating globe and stereo menu music for Wii and Wii U vWii System Menu 4
 
 When switching from an incompatible animated theme, install the matched static recovery CSM while the old player is still enabled. The ZIP guide has the switch and removal steps.
 
-All seven profiles completed two audio loops in Dolphin. Sustained hardware playback is confirmed on vWii Europe v610.
+The audio update removes 0.88 seconds of quiet lead-in. Existing r3 users can reinstall the updated CSM with their matching r3 hack enabled. All seven updated profiles passed Dolphin startup, stereo playback and memory checks. The updated audio completed two loops on vWii Europe v610 in Dolphin. Previous r3 playback was confirmed on vWii Europe hardware. Hardware confirmation of the earlier start is pending.
 
 ## Source and build
 
