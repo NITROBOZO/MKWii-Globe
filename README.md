@@ -9,6 +9,12 @@ A live rotating globe and stereo menu music for Wii and Wii U vWii System Menu 4
 | Wii | v512 | v513 | v514 | v518 |
 | vWii | v608 | v609 | v610 | |
 
+## Preview
+
+| Wii Menu | Globe in motion |
+| --- | --- |
+| ![Wii channels around Earth against a starfield](media/menu-preview.png) | ![Looping preview of the rotating globe on the Wii Menu](media/rotating-globe.gif) |
+
 ## Install
 
 1. Copy the matched CSM and append its supplied section to your SD card's Priiloader config as described in the ZIP.
