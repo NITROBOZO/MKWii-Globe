@@ -1,0 +1,458 @@
+{
+ "profile": "wii-512-jpn",
+ "console": "Wii",
+ "region": "JPN",
+ "version": 512,
+ "nus_title": "0000000100000002",
+ "boot_content": "00000095.app",
+ "boot_sha1": "c94c8e671854d56fa2abd4c4c886e6c62a2c7f0e",
+ "csm_content": "00000094.app",
+ "csm_sha1": "4696510660fc08b5deeaada32e2827903b261cc2",
+ "image_base": "0x8132ffe0",
+ "image_end": "0x816dffe0",
+ "image_sha1": "252ff69615fca633e681d8081cf5552a950eb2dd",
+ "archives": {
+  "board": "board.ash",
+  "channel": "chanSel.ash",
+  "font": "font.ash"
+ },
+ "code": {
+  "channel_draw": "0x813aa3d4",
+  "board_draw": "0x8138e90c",
+  "heap_create": "0x81620c00",
+  "tex_invalidate": "0x8156f2d0",
+  "gx_setup": "0x81361f20",
+  "layout_draw": "0x81369c50",
+  "heap_hook": "0x8140a164",
+  "scene_heap_size": "0x814092b0",
+  "scene_factory": "0x814092f4",
+  "boot_hook": "0x81330000",
+  "boot_init": "0x813300a8"
+ },
+ "data": {
+  "board_vtable": "0x8167ba44",
+  "channel_vtable": "0x8167e998",
+  "mem2app_heap_ptr": "0x81089030",
+  "scene_manager_ptr": "0x8108906c"
+ },
+ "fields": {
+  "board.resource+0xD20": "0xd20",
+  "board.layout+0xD24": "0xd24",
+  "board.active+0x60": "0x60",
+  "manager.layer+0x100": "0x100",
+  "channel.resource+0x64": "0x64",
+  "resource.size+0xA4": "0xa4",
+  "resource.archive+0xAC": "0xac",
+  "scene.flags+0x2C": "0x2c",
+  "scene.id+0x30": "0x30"
+ },
+ "scene_ids": {
+  "channel": 2,
+  "board": 4
+ },
+ "match_windows": {
+  "channel_draw": [
+   4,
+   6
+  ],
+  "board_draw": [
+   12,
+   20
+  ],
+  "heap_create": [
+   12,
+   20
+  ],
+  "tex_invalidate": [
+   12,
+   20
+  ],
+  "gx_setup": [
+   12,
+   20
+  ],
+  "layout_draw": [
+   12,
+   20
+  ],
+  "heap_hook": [
+   12,
+   20
+  ],
+  "scene_heap_size": [
+   12,
+   20
+  ],
+  "scene_factory": [
+   12,
+   20
+  ],
+  "boot_hook": [
+   6,
+   10
+  ],
+  "boot_init": [
+   12,
+   20
+  ]
+ },
+ "global_evidence": {
+  "board_vtable": [
+   [
+    "0",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "1",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "2",
+    "0x81394188",
+    "0x81392f90",
+    "mapped"
+   ],
+   [
+    "3",
+    "0x8138788c",
+    "0x81386880",
+    "mapped"
+   ],
+   [
+    "4",
+    "0x81383a9c",
+    "0x81382a90",
+    "mapped"
+   ],
+   [
+    "5",
+    "0x81387884",
+    "0x81386878",
+    "mapped"
+   ],
+   [
+    "6",
+    "0x8138787c",
+    "0x81386870",
+    "mapped"
+   ],
+   [
+    "7",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "8",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "9",
+    "0x813941f0",
+    "0x81392ff8",
+    "mapped"
+   ],
+   [
+    "10",
+    "0x813878a8",
+    "0x8138689c",
+    "mapped"
+   ],
+   [
+    "11",
+    "0x8138fd54",
+    "0x8138ec5c",
+    "mapped"
+   ],
+   [
+    "12",
+    "0x8138789c",
+    "0x81386890",
+    "mapped"
+   ],
+   [
+    "13",
+    "0x81387894",
+    "0x81386888",
+    "mapped"
+   ],
+   [
+    "14",
+    "0x8138f4a8",
+    "0x8138e3b0",
+    "mapped"
+   ],
+   [
+    "15",
+    "0x8138f51c",
+    "0x8138e424",
+    "mapped"
+   ],
+   [
+    "16",
+    "0x8138f658",
+    "0x8138e560",
+    "mapped"
+   ],
+   [
+    "17",
+    "0x8138fa04",
+    "0x8138e90c",
+    "mapped"
+   ],
+   [
+    "18",
+    "0x8138fb04",
+    "0x8138ea0c",
+    "mapped"
+   ],
+   [
+    "19",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "20",
+    "0x0",
+    "0x0",
+    "equal"
+   ]
+  ],
+  "channel_vtable": [
+   [
+    "0",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "1",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "2",
+    "0x813aadcc",
+    "0x813a9aa0",
+    "mapped"
+   ],
+   [
+    "3",
+    "0x8138788c",
+    "0x81386880",
+    "mapped"
+   ],
+   [
+    "4",
+    "0x81383a9c",
+    "0x81382a90",
+    "mapped"
+   ],
+   [
+    "5",
+    "0x81387884",
+    "0x81386878",
+    "mapped"
+   ],
+   [
+    "6",
+    "0x8138787c",
+    "0x81386870",
+    "mapped"
+   ],
+   [
+    "7",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "8",
+    "0x0",
+    "0x0",
+    "equal"
+   ],
+   [
+    "9",
+    "0x813b10f4",
+    "0x813afbf4",
+    "mapped"
+   ],
+   [
+    "10",
+    "0x813878a8",
+    "0x8138689c",
+    "mapped"
+   ],
+   [
+    "11",
+    "0x813878a0",
+    "0x81386894",
+    "mapped"
+   ],
+   [
+    "12",
+    "0x813b10a8",
+    "0x813afba8",
+    "mapped"
+   ],
+   [
+    "13",
+    "0x81387894",
+    "0x81386888",
+    "mapped"
+   ],
+   [
+    "14",
+    "0x813aae3c",
+    "0x813a9b10",
+    "mapped"
+   ],
+   [
+    "15",
+    "0x813aaed4",
+    "0x813a9ba8",
+    "mapped"
+   ],
+   [
+    "16",
+    "0x8140bb54",
+    "0x8140a540",
+    "mapped"
+   ],
+   [
+    "17",
+    "0x813ab73c",
+    "0x813aa3d4",
+    "mapped"
+   ],
+   [
+    "18",
+    "0x813ab9a8",
+    "0x813aa640",
+    "mapped"
+   ],
+   [
+    "19",
+    "0x8138f270",
+    "0x8138e178",
+    "mapped"
+   ],
+   [
+    "20",
+    "0x813ab638",
+    "0x813aa304",
+    "mapped"
+   ]
+  ],
+  "mem2app_heap_ptr": [
+   [
+    "0x813334f0",
+    "0x81332790",
+    "0x81089030"
+   ],
+   [
+    "0x81335d08",
+    "0x81334d08",
+    "0x81089030"
+   ],
+   [
+    "0x8133c184",
+    "0x8133b0b4",
+    "0x81089030"
+   ],
+   [
+    "0x81356834",
+    "0x8135581c",
+    "0x81089030"
+   ],
+   [
+    "0x81386e88",
+    "0x81385e7c",
+    "0x81089030"
+   ],
+   [
+    "0x81389558",
+    "0x8138854c",
+    "0x81089030"
+   ]
+  ],
+  "scene_manager_ptr": [
+   [
+    "0x81334e84",
+    "0x81333ea0",
+    "0x8108906c"
+   ],
+   [
+    "0x81334f18",
+    "0x81333f34",
+    "0x8108906c"
+   ],
+   [
+    "0x81356e74",
+    "0x81355e2c",
+    "0x8108906c"
+   ],
+   [
+    "0x81357028",
+    "0x81355fac",
+    "0x8108906c"
+   ],
+   [
+    "0x81359fc8",
+    "0x81358f4c",
+    "0x8108906c"
+   ],
+   [
+    "0x8135a028",
+    "0x81358fac",
+    "0x8108906c"
+   ]
+  ]
+ },
+ "checks": {
+  "heap_hook_calls_heap_create": true,
+  "heap_hook_original_word": "0x48216a9d",
+  "board_slot_is_board_draw": true,
+  "channel_slot_is_channel_draw": true,
+  "board_draw_calls_gx_setup": true,
+  "board_draw_calls_layout_draw": true,
+  "board_draw_reads_scene_manager": true,
+  "globals_block_consistent": true,
+  "struct_offsets_consistent": true,
+  "boot_hook_calls_init": true
+ },
+ "priiloader_hooks": [
+  {
+   "hook": "heap",
+   "address": "0x8140a164",
+   "file_offset": "0xda684",
+   "hash": "48216a9d7c7f1b78"
+  },
+  {
+   "hook": "board",
+   "address": "0x8167ba88",
+   "file_offset": "0x34bfa8",
+   "hash": "8138e90c8138ea0c"
+  },
+  {
+   "hook": "channel",
+   "address": "0x8167e9dc",
+   "file_offset": "0x34eefc",
+   "hash": "813aa3d4813aa640"
+  }
+ ],
+ "payload": {
+  "address": 2147491840,
+  "limit": 2147495936
+ },
+ "harness_payload_address": "0x816dffe0"
+}

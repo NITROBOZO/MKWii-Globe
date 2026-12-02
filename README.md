@@ -1,2 +1,24 @@
-# MKWii-Globe
-Rotating globe theme with stereo menu music for Wii and Wii U vWii System Menu 4.3.
+# MKWii Globe
+
+A live rotating globe and stereo menu music for Wii and Wii U vWii System Menu 4.3 in 16:9.
+
+[Download the r3 release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r3) and choose the ZIP for your exact console, region, and System Menu version.
+
+| Console | Japan | USA | Europe | Korea |
+| --- | --- | --- | --- | --- |
+| Wii | v512 | v513 | v514 | v518 |
+| vWii | v608 | v609 | v610 | |
+
+## Install
+
+1. Copy the matched CSM and append its supplied section to your SD card's Priiloader config as described in the ZIP.
+2. Open the Homebrew Channel, launch CSM Installer, and install the matching animated theme. Decline the optional 43DB patch.
+3. Go straight to Priiloader. Enable the matching hack in System Menu Hacks, save, then boot the System Menu.
+
+When switching from an incompatible animated theme, install the matched static recovery CSM while the old player is still enabled. The ZIP guide has the switch and removal steps.
+
+All seven profiles completed two audio loops in Dolphin. Sustained hardware playback is confirmed on vWii Europe v610.
+
+## Source and build
+
+The native players are in `src/`. The regional r3 reader, builder, and Dolphin checks are in `experiments/regional-stream-r3/`. See [BUILD.md](BUILD.md) for private build inputs and commands.

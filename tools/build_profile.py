@@ -1,0 +1,439 @@
+"""Build MKWii Globe outputs for one verified System Menu profile.
+
+Inputs  : profiles/<id>.json (from discover.py), the region's ORIGINAL CSM and
+          boot content (NUS, SHA-1 verified), the v610 theme template, and the
+          shared 240-frame CMPR source.
+Outputs : build/<id>/
+            player.elf/.bin, profile.h
+            MKWii Globe - 512x384 30fps v<ver>.csm          (animated)
+            MKWii Globe - STATIC v<ver>.csm                 (static/recovery)
+            priiloader-section.ini                          (one hack section)
+            EMULATOR-ONLY-boot.app                           (Dolphin harness; never deploy)
+            build.json                                       (report)
+
+usage: python -I build_profile.py <profile-id> [...]  |  all
+"""
+import os
+import sys, json, struct, hashlib, subprocess, shutil
+from pathlib import Path
+
+WS = Path(os.environ.get('MKWII_HELPERS', str(Path(__file__).resolve().parents[1] / 'private-inputs/helpers')))
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / 'tools'
+sys.path[:0] = [str(TOOLS), str(ROOT / "helpers"), str(WS), str(WS / 'tests/clean-globe/blender-source')]
+import numpy as np
+from converter import files, unpack
+from u8 import u8_rebuild
+from ash import ash_compress
+from texenc import make_tpl
+from board_transition import fix_board_transition, verify_motion_curves, fix_board_pan
+from menu_exec import PROFILES, title_files, decrypt_body, reencrypt
+import fontport
+
+DKP = os.environ.get('MKWII_PPC_PREFIX', 'powerpc-eabi-')
+CFLAGS = ['-Os', '-mcpu=750', '-meabi', '-mhard-float', '-ffreestanding', '-fno-builtin',
+          '-nostdlib', '-nostartfiles']
+MASTER = WS / 'tests/clean-globe/blender-source/master'
+TEMPLATE = WS / 'assets/template-v610.csm'
+TEMPLATE_SHA256 = '00da79a63754dbcd2ff6e14aff2dd21f5b1c22d04adec468eb3a4c92ba8b8320'
+F = 34048; INDEX = 98432; SCRATCH = 101312; BANK = 135360; MAX_ASSET = 4184160
+CK = 'arc/timg/my_TV_c_p3.tpl'; BK = 'arc/timg/my_BackPic_a.tpl'
+CHAN = 'layout/common/chanSel.ash'; BOARD = 'layout/common/board.ash'
+FONT = 'font/font.ash'; FONT_KR = 'font/font_kr.ash'; WWDB = 'titlelist/wwdb.bin'
+DB48 = 'arc/font/RevoIpl_RodinNTLGPro_DB_48_IA4.brfnt'
+# SHA-1 of the European vWii v610 ORIGINAL outer files that the theme replaces.
+# Replacement is only allowed when the target region's original is identical.
+THEMED = [CHAN, BOARD, FONT, WWDB]
+# Proven v610 Priiloader signature lengths (words); extended only if not unique.
+SIG_WORDS = {'heap': 4, 'board': 2, 'channel': 4}
+# Not discovered statically; proven at runtime (board finds its ChannelSelect child).
+RUNTIME_FIELDS = {'OFF_SCENE_CHILD': 0x8, 'OFF_SCENE_SIBLING': 0xC}
+BOARD_HEAP_SIZE = 0x4D0000
+# Tested v610 references (regression gates).
+V610_TESTED = {
+    'csm_sha256': 'bba47398990f3509',
+    'player': WS / 'tests/clean-globe/rendered512/player_delta.bin',
+    'ini': Path(__file__).resolve().parents[1] / 'private-inputs/reference-delta.ini',
+    'harness': WS / 'tests/clean-globe/rendered512/EMULATOR-ONLY-delta30.app',
+}
+
+sha1 = lambda b: hashlib.sha1(b).hexdigest()
+sha256 = lambda b: hashlib.sha256(b).hexdigest()
+
+
+def load_profile(pid):
+    p = json.loads((ROOT / 'profiles' / f'{pid}.json').read_text())
+    num = lambda d: {k: int(v, 16) for k, v in d.items()}
+    p['code'] = num(p['code']); p['data'] = num(p['data']); p['fields'] = num(p['fields'])
+    assert 'archives' in p, 'profile predates archive discovery; rerun discover.py'
+    for k in ('image_base', 'image_end', 'harness_payload_address'):
+        p[k] = int(p[k], 16)
+    for h in p['priiloader_hooks']:
+        h['address'] = int(h['address'], 16); h['file_offset'] = int(h['file_offset'], 16)
+    return p
+
+
+# ---------------------------------------------------------------- player
+def profile_header(p):
+    f = p['fields']
+    defs = {
+        'BOARD_VTABLE': p['data']['board_vtable'], 'CHANNEL_VTABLE': p['data']['channel_vtable'],
+        'FN_CHANNEL_DRAW': p['code']['channel_draw'], 'FN_BOARD_DRAW': p['code']['board_draw'],
+        'FN_HEAP_CREATE': p['code']['heap_create'], 'FN_TEX_INVALIDATE': p['code']['tex_invalidate'],
+        'FN_GX_SETUP': p['code']['gx_setup'], 'FN_LAYOUT_DRAW': p['code']['layout_draw'],
+        'MEM2APP_HEAP_PTR': p['data']['mem2app_heap_ptr'], 'SCENE_MANAGER_PTR': p['data']['scene_manager_ptr'],
+        'SCENE_BOARD': p['scene_ids']['board'], 'SCENE_CHANNEL': p['scene_ids']['channel'],
+        'OFF_BOARD_RESOURCE': f['board.resource+0xD20'], 'OFF_BOARD_LAYOUT': f['board.layout+0xD24'],
+        'OFF_BOARD_ACTIVE': f['board.active+0x60'], 'OFF_MANAGER_LAYER': f['manager.layer+0x100'],
+        'OFF_CHANNEL_RESOURCE': f['channel.resource+0x64'], 'OFF_RESOURCE_SIZE': f['resource.size+0xA4'],
+        'OFF_RESOURCE_ARCHIVE': f['resource.archive+0xAC'], 'OFF_SCENE_FLAGS': f['scene.flags+0x2C'],
+        'OFF_SCENE_ID': f['scene.id+0x30'], 'BOARD_HEAP_SIZE': BOARD_HEAP_SIZE, **RUNTIME_FIELDS,
+    }
+    lines = [f'/* Generated by build_profile.py for {p["profile"]} ({p["console"]} {p["region"]} v{p["version"]}). */',
+             '#pragma once']
+    lines += [f'#define {k} {v:#x}' if v > 9 else f'#define {k} {v}' for k, v in defs.items()]
+    return '\n'.join(lines) + '\n'
+
+
+def build_player(p, out):
+    (out / 'profile.h').write_text(profile_header(p))
+    for name in ('player.c', 'heap_shim.S', 'globe.ld'):
+        shutil.copyfile(ROOT / 'src' / name, out / name)
+    subprocess.run([DKP + 'gcc', *CFLAGS, '-I', str(out), '-Wl,-T,' + str(out / 'globe.ld'), '-o', str(out / 'player.elf'),
+                    str(out / 'player.c'), str(out / 'heap_shim.S'), '-lgcc'], check=True)
+    subprocess.run([DKP + 'objcopy', '-O', 'binary', str(out / 'player.elf'), str(out / 'player.bin')], check=True)
+    symbols = {l.split()[2]: int(l.split()[0], 16) for l in
+               subprocess.check_output([DKP + 'nm', '-n', str(out / 'player.elf')], text=True).splitlines() if len(l.split()) == 3}
+    payload = (out / 'player.bin').read_bytes()
+    payload += bytes(-len(payload) % 32)
+    assert symbols['globe_draw'] == p['payload']['address'], 'entry must be first'
+    assert p['payload']['address'] + len(payload) <= p['payload']['limit'], 'payload exceeds 0x80003000'
+    return payload, symbols
+
+
+# ---------------------------------------------------------------- frames
+def load_frames():
+    raw = (MASTER / 'frames30.cmpr').read_bytes()
+    assert len(raw) == 240 * F
+    return [raw[i * F:(i + 1) * F] for i in range(240)]
+
+
+def delta(a, b):
+    a = [a[i:i + 4] for i in range(0, F, 4)]; b = [b[i:i + 4] for i in range(0, F, 4)]
+    out = bytearray(); p = 0
+    while p < len(a):
+        start = p
+        while p < len(a) and a[p] == b[p]: p += 1
+        skip = p - start; start = p
+        while p < len(a) and a[p] != b[p]: p += 1
+        out += struct.pack('>HH', skip, p - start) + b''.join(b[start:p])
+    return bytes(out)
+
+
+def pack(frames, span):
+    bank = bytearray(); entries = []
+    for i, frame in enumerate(frames):
+        if i % span == 0:
+            bank += b'\0' * (-len(bank) % 32); key = len(bank); reference = frame; bank += frame
+            entries.append((key, 0xFFFFFFFF, 0))
+        else:
+            d = delta(reference, frame); entries.append((key, len(bank), len(d))); bank += d
+    return bytes(bank), entries
+
+
+def decode_entry(bank, key, d, n):
+    """Python mirror of player.c decode_frame, including its rejections."""
+    if key % 4 or key + F > len(bank): raise ValueError('bad key')
+    out = bytearray(bank[key:key + F])
+    if d == 0xFFFFFFFF:
+        if n: raise ValueError('raw length')
+        return bytes(out)
+    if d % 4 or n % 4 or d + n > len(bank): raise ValueError('bad stream')
+    p = d; end = d + n; pos = 0
+    while pos < F // 4:
+        if p + 4 > end: raise ValueError('truncated packet')
+        skip, run = struct.unpack_from('>HH', bank, p); p += 4
+        if not (skip or run) or pos + skip + run > F // 4 or p + run * 4 > end: raise ValueError('bad run')
+        pos += skip; out[pos * 4:(pos + run) * 4] = bank[p:p + run * 4]; p += run * 4; pos += run
+    if p != end: raise ValueError('trailing data')
+    return bytes(out)
+
+
+def frame_bank():
+    frames = load_frames()
+    trials = {span: len(pack(frames, span)[0]) for span in (8, 12, 16, 20, 24, 30, 40)}
+    span = min(trials, key=trials.get)
+    bank, entries = pack(frames, span)
+    assert BANK + len(bank) <= MAX_ASSET
+    for i in list(range(239, -1, -1)) + [239, 0, 1, 239, 0]:
+        assert decode_entry(bank, *entries[i]) == frames[i], f'frame {i} not lossless'
+    e = next(e for e in entries if e[2] > 4)
+    try:
+        decode_entry(bank, e[0], e[1], e[2] - 4)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('truncated stream accepted')
+    return frames, bank, entries, span, trials
+
+
+# ---------------------------------------------------------------- CSM
+def themed_outer(p, report):
+    """Region original CSM with the theme's verified edits applied (no globe yet)."""
+    _, csm_path, _ = title_files(p['profile'])
+    original = csm_path.read_bytes()
+    assert sha1(original) == p['csm_sha1']
+    template = TEMPLATE.read_bytes(); assert sha256(template) == TEMPLATE_SHA256
+    eur_original = files(title_files('vwii-610-eur')[1].read_bytes())
+    outer = files(original); tpl = files(template)
+    edits, applied, skipped = {}, [], []
+    board_key = 'layout/common/' + p['archives']['board']
+    assert p['archives']['channel'] == 'chanSel.ash'
+    for key in THEMED:
+        if key == BOARD and board_key != BOARD:
+            skipped.append(key + ' (not loaded by this executable; left original)'); continue
+        if key not in outer:
+            skipped.append(key); continue
+        if outer[key] != eur_original[key]:
+            raise AssertionError(f'{p["profile"]}: {key} differs from the verified reference original; refusing')
+        edits[key] = tpl[key]; applied.append(key)
+    if board_key != BOARD:
+        # Apply the theme's inner board edits to the archive this executable loads.
+        eur_board, tpl_board = files(unpack(eur_original[BOARD])), files(unpack(tpl[BOARD]))
+        inner = {k: v for k, v in tpl_board.items() if eur_board.get(k) != v}
+        target = files(unpack(outer[board_key]))
+        for k in inner:
+            if target.get(k) != eur_board[k]:
+                raise AssertionError(f'{p["profile"]}: {board_key}:{k} differs from reference original; refusing')
+        edits[board_key] = u8_rebuild(unpack(outer[board_key]), inner)
+        applied.append(f'{board_key} (inner: {sorted(inner)})')
+    report['board_archive'] = board_key
+    font_report = None
+    if p['archives']['font'] == 'font_kr.ash':
+        assert FONT_KR in outer and FONT not in outer, 'unexpected font archives'
+        kr = files(unpack(outer[FONT_KR]))
+        new_font, font_report = fontport.port(files(unpack(eur_original[FONT]))[DB48], files(unpack(tpl[FONT]))[DB48], kr[DB48])
+        rebuilt = u8_rebuild(unpack(outer[FONT_KR]), {DB48: new_font})
+        assert files(rebuilt)[DB48] == new_font
+        edits[FONT_KR] = ash_compress(rebuilt)
+        assert files(unpack(edits[FONT_KR]))[DB48] == new_font
+        applied.append(FONT_KR + ' (glyph port)')
+    report['theme_edits_applied'] = applied
+    report['theme_edits_not_applicable'] = skipped
+    report['font_port'] = font_report
+    return original, outer, edits, board_key
+
+
+def build_csm(p, bank, entries, span, frames, report):
+    original, outer, edits, BOARD_KEY = themed_outer(p, report)
+    channel = unpack(edits[CHAN]); board = unpack(edits[BOARD_KEY])
+    first = np.asarray(Image_open(MASTER, frames)).copy()
+    base = subprocess.check_output([str((MASTER / 'cmpr_hq.exe').resolve()), '512', '384', '1'], input=first.tobytes())
+    ct = make_tpl(files(channel)[CK], 512, 384, 14, base); bt = make_tpl(files(board)[BK], 512, 384, 14, base)
+    header = b'GLBD0001' + struct.pack('>9I', 1, 240, 30, F, INDEX, SCRATCH, BANK, len(bank), span) + bytes(20)
+    asset = bt + header + b''.join(struct.pack('>3I', *e) for e in entries) + bytes(F) + bank
+    assert len(ct) == 98368 and len(header) == 64 and len(asset) == BANK + len(bank)
+    ak = 'arc/anim/my_IplTop_a.brlan'
+    old_anim = files(channel)[ak]; new_anim = fix_board_transition(old_anim)
+    report['board_transition_curve_validation'] = verify_motion_curves(old_anim, new_anim)
+    blk, bak = 'arc/blyt/my_IplTop_c.brlyt', 'arc/anim/my_IplTop_c.brlan'
+    bf = files(board)
+    bl, ba, report['board_pan_validation'] = fix_board_pan(bf[blk], bf[bak])
+    board_edits = {blk: bl, bak: ba}
+    newch = u8_rebuild(channel, {CK: ct, ak: new_anim})
+    newbo = u8_rebuild(board, {BK: asset, **board_edits})
+    other = {k: v for k, v in edits.items() if k not in (CHAN, BOARD_KEY)}
+    animated = u8_rebuild(original, {**other, CHAN: newch, BOARD_KEY: newbo})
+    static = u8_rebuild(original, {**other, CHAN: ash_compress(newch),
+                                   BOARD_KEY: ash_compress(u8_rebuild(board, {BK: bt, **board_edits}))})
+    # Only themed entries may differ from the region original.
+    for name, csm in (('animated', animated), ('static', static)):
+        changed = {k for k, v in files(csm).items() if outer.get(k) != v}
+        assert changed == set(edits), (name, changed, set(edits))
+        assert set(files(csm)) == set(outer)
+    # The animated asset must be readable exactly like the player reads it.
+    a = files(files(animated)[BOARD_KEY])[BK]
+    assert a[TPL_BYTES_OFF:TPL_BYTES_OFF + 8] == b'GLBD0001' and len(a) == len(asset)
+    return animated, static, len(newch), len(newbo)
+
+
+TPL_BYTES_OFF = 98368
+
+
+def Image_open(master, frames):
+    from PIL import Image
+    paths = sorted((master / 'frames30').glob('frame_*.png')); assert len(paths) == 240
+    return Image.open(paths[0]).convert('RGBA').resize((512, 384), Image.Resampling.LANCZOS)
+
+
+# ---------------------------------------------------------------- Priiloader
+def words(b):
+    return ','.join('0x' + b[i:i + 4].hex().upper() for i in range(0, len(b), 4))
+
+
+def priiloader_buffer(p):
+    boot = title_files(p['profile'])[0].read_bytes()
+    if p['console'] == 'vWii':
+        body = decrypt_body(boot)
+        return bytearray(boot[:0x600]) + bytearray(body) + bytearray(boot[0x600 + len(body):])
+    return bytearray(boot)
+
+
+def priiloader_section(p, payload, symbols):
+    buf = priiloader_buffer(p)
+    branch = lambda src, dst, link=False: 0x48000000 | ((dst - src) & 0x3FFFFFC) | int(link)
+    patches = {'heap': struct.pack('>I', branch(p['code']['heap_hook'], symbols['heap_shim'], True)),
+               'board': struct.pack('>I', symbols['board_draw']),
+               'channel': struct.pack('>I', p['payload']['address'])}
+    hooks = []
+    for h in p['priiloader_hooks']:
+        off = h['file_offset']; n = SIG_WORDS[h['hook']]
+        while True:
+            sig = bytes(buf[off:off + 4 * n])
+            if buf.find(sig) == off and buf.find(sig, off + 1) < 0:
+                break
+            n += 1; assert n <= 8
+        hooks.append((off, h['hook'], sig))
+    hooks.sort()
+    name = f'MKWii Globe 512x384 30fps v{p["version"]} TEST'
+    lines = [f'[{name}]', f'minversion={p["version"]}', f'maxversion={p["version"]}', 'amount=4',
+             f'offset={p["payload"]["address"]:#010x}', 'patch=' + words(payload)]
+    for off, hook, sig in hooks:
+        lines += ['hash=' + words(sig), 'patch=' + words(patches[hook])]
+    text = '\r\n'.join(lines) + '\r\n'
+    assert max(map(len, text.split('\r\n'))) < 0x2000 - 32, 'line too long for Priiloader'
+    assert all(lines), 'empty lines stop Priiloader parsing'
+    return name, text, patches, [(h, off) for off, h, _ in hooks]
+
+
+# ---------------------------------------------------------------- emulator-only harness
+BOOTSTRAP = """.section .text
+.global _start
+_start:
+    bl original_init
+    lis 3,{src_hi:#x}
+    ori 3,3,{src_lo:#x}
+    lis 4,{dst_hi:#x}
+    ori 4,4,{dst_lo:#x}
+    li 5,{size}
+copy:
+    lwz 6,0(3)
+    stw 6,0(4)
+    addi 3,3,4
+    addi 4,4,4
+    addic. 5,5,-4
+    bne copy
+    lis 4,{dst_hi:#x}
+    ori 4,4,{dst_lo:#x}
+    li 5,{lines}
+    mtctr 5
+flush:
+    dcbst 0,4
+    sync
+    icbi 0,4
+    addi 4,4,32
+    bdnz flush
+    sync
+    isync
+    b original_continue
+"""
+
+
+def build_harness(p, payload, patches, out):
+    """EMULATOR-ONLY boot content that self-applies the same hook writes. Never deploy."""
+    boot = title_files(p['profile'])[0].read_bytes()
+    if p['console'] == 'vWii':
+        body = bytearray(decrypt_body(boot))[:p['image_end'] - p['image_base']]
+        where = p['image_end']
+    else:
+        d0 = boot[0x500:0x500 + struct.unpack_from('>I', boot, 0xAC)[0]]
+        last = 0x8132FFE0 + len(d0.rstrip(b'\0'))
+        where = (last + 0x1FF) & ~0xFF
+        assert where + 0x80 + len(payload) <= 0x8132FFE0 + len(d0), 'no room in data0 tail'
+        body = None
+    src = where + 0x80; dst = p['payload']['address']
+    S = BOOTSTRAP.format(src_hi=src >> 16, src_lo=src & 0xFFFF, dst_hi=dst >> 16, dst_lo=dst & 0xFFFF,
+                         size=len(payload), lines=len(payload) // 32)
+    (out / 'harness_bootstrap.S').write_text(S)
+    (out / 'harness_bootstrap.ld').write_text(
+        f'SECTIONS {{ . = {where:#x}; .text : {{ *(.text*) }} }}\n'
+        f'original_init = {p["code"]["boot_init"]:#x};\noriginal_continue = {p["code"]["boot_hook"] + 4:#x};\n')
+    subprocess.run([DKP + 'as', '-mgekko', '-o', str(out / 'harness_bootstrap.o'), str(out / 'harness_bootstrap.S')], check=True)
+    subprocess.run([DKP + 'ld', '-T', str(out / 'harness_bootstrap.ld'), '-o', str(out / 'harness_bootstrap.elf'),
+                    str(out / 'harness_bootstrap.o')], check=True)
+    subprocess.run([DKP + 'objcopy', '-O', 'binary', str(out / 'harness_bootstrap.elf'), str(out / 'harness_bootstrap.bin')], check=True)
+    stub = (out / 'harness_bootstrap.bin').read_bytes(); assert len(stub) <= 0x80
+    blob = stub.ljust(0x80, b'\0') + payload
+    branch = lambda s, d, link=False: 0x48000000 | ((d - s) & 0x3FFFFFC) | int(link)
+    writes = {p['code']['boot_hook']: struct.pack('>I', branch(p['code']['boot_hook'], where, True)),
+              p['code']['heap_hook']: patches['heap'],
+              p['data']['board_vtable'] + 0x44: patches['board'],
+              p['data']['channel_vtable'] + 0x44: patches['channel']}
+    if p['console'] == 'vWii':
+        body += blob; body += bytes(-len(body) % 32)
+        for a, w in writes.items():
+            body[a - p['image_base']:a - p['image_base'] + 4] = w
+        harness = reencrypt(boot, body)
+    else:
+        b = bytearray(boot)
+        fo = lambda a: a - 0x8132FFE0 + 0x500
+        b[fo(where):fo(where) + len(blob)] = blob
+        for a, w in writes.items():
+            b[fo(a):fo(a) + 4] = w
+        harness = bytes(b)
+    (out / 'EMULATOR-ONLY-boot.app').write_bytes(harness)
+    return where, {f'{a:#x}': w.hex() for a, w in writes.items()}
+
+
+# ---------------------------------------------------------------- main
+def build(pid, shared):
+    p = load_profile(pid)
+    out = ROOT / 'build' / pid; out.mkdir(parents=True, exist_ok=True)
+    report = {'profile': pid, 'console': p['console'], 'region': p['region'], 'version': p['version'],
+              'original_csm': p['csm_content'], 'original_csm_sha1': p['csm_sha1'],
+              'original_boot': p['boot_content'], 'original_boot_sha1': p['boot_sha1']}
+    payload, symbols = build_player(p, out)
+    report['payload_bytes'] = len(payload); report['payload_sha1'] = sha1(payload)
+    report['symbols'] = {k: f'{v:#x}' for k, v in symbols.items() if not k.startswith('_')}
+    frames, bank, entries, span, trials = shared
+    animated, static, chlen, bolen = build_csm(p, bank, entries, span, frames, report)
+    v = p['version']
+    names = {'animated': f'MKWii Globe - 512x384 30fps v{v}.csm', 'static': f'MKWii Globe - STATIC v{v}.csm'}
+    (out / names['animated']).write_bytes(animated); (out / names['static']).write_bytes(static)
+    name, text, patches, order = priiloader_section(p, payload, symbols)
+    (out / 'priiloader-section.ini').write_bytes(text.encode('ascii'))
+    where, writes = build_harness(p, payload, patches, out)
+    report.update({'csm_animated': names['animated'], 'csm_animated_sha256': sha256(animated),
+                   'csm_static': names['static'], 'csm_static_sha256': sha256(static),
+                   'priiloader_hack': name, 'priiloader_order': order,
+                   'bank_bytes': len(bank), 'key_span': span, 'bank_size_trials': trials,
+                   'channel_archive_bytes': chlen, 'board_archive_bytes': bolen,
+                   'all_240_frames_lossless': True, 'board_heap_bytes': BOARD_HEAP_SIZE,
+                   'harness_bootstrap_address': f'{where:#x}', 'harness_writes': writes,
+                   'runtime_assumed_fields': {k: f'{v:#x}' for k, v in RUNTIME_FIELDS.items()}})
+    if pid == 'vwii-610-eur':
+        gates = {
+            'player_identical_to_tested': payload == V610_TESTED['player'].read_bytes() + bytes(-len(V610_TESTED['player'].read_bytes()) % 32),
+            'csm_identical_to_shipped': sha256(animated).startswith(V610_TESTED['csm_sha256']),
+            'ini_identical_to_shipped': text.encode() == V610_TESTED['ini'].read_bytes().replace(b'Deep Space', b'MKWii Globe'),
+        }
+        t = V610_TESTED['harness'].read_bytes(); n = struct.unpack_from('>I', t, 0x5AC)[0]
+        from Crypto.Cipher import AES
+        from menu_exec import KEY, IV
+        tested_body = AES.new(KEY, AES.MODE_CBC, IV).decrypt(t[0x600:0x600 + n])
+        mine = (out / 'EMULATOR-ONLY-boot.app').read_bytes(); m = struct.unpack_from('>I', mine, 0x5AC)[0]
+        my_body = AES.new(KEY, AES.MODE_CBC, IV).decrypt(mine[0x600:0x600 + m])
+        gates['harness_identical_to_tested'] = my_body == tested_body
+        report['v610_regression_gates'] = gates
+        assert all(gates.values()), gates
+    (out / 'build.json').write_text(json.dumps(report, indent=1))
+    print(pid, 'built', names['animated'], sha256(animated)[:16], 'order', [h for h, _ in order], flush=True)
+    return report
+
+
+if __name__ == '__main__':
+    ids = list(PROFILES) if sys.argv[1:] == ['all'] else sys.argv[1:]
+    shared = frame_bank()
+    print('frame bank', len(shared[1]), 'span', shared[3], flush=True)
+    for pid in ids:
+        build(pid, shared)
