@@ -25,3 +25,29 @@ GX-style trilinear mip selection), uses one shared gain where a texel's channel 
 more than 0.3, and limits any texel that would overshoot Blender's own range by more than 40 levels.
 This removes the green dot at the poles and the specks along the rim. Mesh rows outside the globe
 copy the nearest covered row (`build_gpu.py` and `intmodel.py`).
+
+## MKW Look r4
+
+r4 draws Mario Kart Wii's globe scene with GX calls from a small script in the theme asset
+(`src/player_look.c`, which still fits in 4096 bytes). The scene model is `experiments/mkw-globe/`:
+
+- `scene.py` is the reference renderer;
+- `look.py` simulates the GPU passes;
+- `stitch.py` turns the game's Earth tiles into equirectangular maps.
+
+Extract your own copies of `globe.arc` and `Earth.szs` into `experiments/mkw-globe/` (`x-globe/`, `x-earth/`, and the PNG textures in `png-globe/` and `png-earth/`), then:
+
+    python experiments/mkw-globe/stitch.py 1024
+    python -B experiments/mkw-look/build_look.py vwii-610-eur
+    python -B experiments/mkw-look/build_stream.py vwii-610-eur
+    python -B experiments/mkw-look/test_stream.py vwii-610-eur
+
+`build_stream.py` reuses the r3 stream reader from `experiments/regional-stream-r3/`.
+
+`test_stream.py` does three things in Dolphin:
+
+- reads the wallpaper back from emulated RAM and compares it with `look.simulate`;
+- simulates a same-address board reload (the return from Wii Settings);
+- checks that the player re-initialises after that reload.
+
+The board heap stays at r3's 0x340000, so launched channels such as Retro Rewind keep their memory.
