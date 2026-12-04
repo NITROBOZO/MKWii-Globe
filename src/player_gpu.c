@@ -161,7 +161,7 @@ static int channel_patch_intact(void) {
 static u32 rotation_phase(void) {
     u32 now; __asm__ volatile("mftb %0" : "=r"(now));
     u32 elapsed = now - stats.tick; stats.tick = now;
-    u32 period = (*(volatile u32 *)0x800000f8) / 4 * 8;           /* 8 s per turn */
+    u32 period = (*(volatile u32 *)0x800000f8) / 4 * 15;          /* 15 s per turn, as in Mario Kart Wii */
     if (elapsed > period) elapsed = 0;                              /* first call / long pause */
     stats.remainder = (stats.remainder + elapsed) % period;
     return stats.remainder / (period >> 16);

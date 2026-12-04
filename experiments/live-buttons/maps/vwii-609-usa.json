@@ -1,0 +1,32 @@
+{
+ "GXSetChanCtrl": "0x81546d70",
+ "GXSetTevColorS10": "0x81548344",
+ "GXSetTevKColor": "0x815483a8",
+ "GXLoadNrmMtxImm": "0x815490f8",
+ "GXSetArray": "0x8154506c",
+ "GXInvalidateVtxCache": "0x815450ac",
+ "GXDrawDone": "0x8154573c",
+ "GXSetTevKColorSel": "0x81548404",
+ "SETUP_VTABLE": "0x8165ade0",
+ "SETUP_DRAW": "0x814076e4",
+ "SETUP_VTABLE_entries": {
+  "mapped": 15,
+  "equal": 9,
+  "unmapped": 0
+ },
+ "SEL_VTABLE": "0x8165b614",
+ "SEL_DRAW": "0x8140970c",
+ "SEL_VTABLE_entries": {
+  "mapped": 18,
+  "equal": 6,
+  "unmapped": 0
+ },
+ "scene_ids": {
+  "sel": [
+   19
+  ],
+  "setup": [
+   21
+  ]
+ }
+}

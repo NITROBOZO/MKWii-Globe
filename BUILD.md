@@ -51,3 +51,27 @@ Extract your own copies of `globe.arc` and `Earth.szs` into `experiments/mkw-glo
 - checks that the player re-initialises after that reload.
 
 The board heap stays at r3's 0x340000, so launched channels such as Retro Rewind keep their memory.
+
+## Live Buttons r5
+
+r5 adds two draw modules to the r4 player, both loaded from the theme assets:
+
+- `buttons.c` draws the menu-button models into 96x96 textures every frame (alternating half the models per frame);
+- `setup.c` draws the Wii Settings Luma and the Data Management cards. It only writes the cards while the
+  selector screen is live (states 1 to 0xB); the menu frees that archive while it tears the screen down.
+
+The models are Super Mario Galaxy and Super Mario Galaxy 2 files. Extract your own copies under `inputs/`:
+
+- `inputs/smg-disc/grandstar.d`, `inputs/smg-disc/Tico.d`, `inputs/smg-disc/powerstar.d` (unpacked archives);
+- `inputs/mkwii-disc/common.d/tico.d`;
+- `inputs/buttons-extra/smg/DATA/files/ObjectData/{BlueChip,YellowChip,CoinBlock}.arc` and
+  `inputs/buttons-extra/smg2/DATA/files/ObjectData/TicoCoin.arc`.
+
+Set `MARIO_FONT` to `MARIO_Font_v3_Solid.otf`. Per-release addresses are in `experiments/live-buttons/maps/`
+(`make_maps.py` recreates them from the vWii 610 image). Build, check and package:
+
+    python -B experiments/live-buttons/build_live.py r4 --profile wii-514-eur
+    python -B experiments/live-buttons/check_loader.py r4 --strict-gx --mmu --profile wii-514-eur
+    python -B experiments/live-buttons/package_r5.py
+
+The board heap is 0x3C0000 (r4: 0x340000). The Wii Settings scene heap is 1.3 MB on Wii and 1 MB on vWii.

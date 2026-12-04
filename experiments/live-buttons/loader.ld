@@ -1,0 +1,2 @@
+ENTRY(globe_draw)
+SECTIONS { . = 0x80002000; .text : { *(.text.entry) *(.text*) } .rodata : { *(.rodata*) } .data : { *(.data*) } .bss : { *(.bss*) *(COMMON) } . = ALIGN(32); code_end = .; ASSERT(code_end <= 0x80002f00,"Loader exceeds reserved area") . = 0x80002f00; .stats : { *(.stats) } . = ALIGN(32); end = .; /DISCARD/ : { *(.comment) *(.eh_frame*) } }

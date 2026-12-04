@@ -19,7 +19,7 @@ __attribute__((section(".data"))) volatile struct BoardStats board_stats={.magic
 #define TPL_BYTES (64u + (BOARD_TEX_FMT == 4 ? 393216u : 786432u))
 #define GLBG_HEADER 64u
 #define MAX_ASSET 0x600000u
-#define GALAXY_TURNS 50u                   /* galaxy loop = 24000 frames @60 = 50 globe turns of 8 s */
+#define GALAXY_TURNS 80u                   /* 80 turns of 15 s = 1200 s = 3 galaxy loops (24000 frames @60) */
 #define FN_LO 0x81300000u
 #define FN_HI 0x81700000u
 
@@ -164,7 +164,7 @@ static int channel_patch_intact(void) {
 static u32 rotation_phase(void) {
     u32 now; __asm__ volatile("mftb %0" : "=r"(now));
     u32 elapsed = now - stats.tick; stats.tick = now;
-    u32 period = (*(volatile u32 *)0x800000f8) / 4 * 8;           /* 8 s per turn */
+    u32 period = (*(volatile u32 *)0x800000f8) / 4 * 15;          /* 15 s per turn, as in Mario Kart Wii */
     if (elapsed > period) elapsed = 0;                              /* first call / long pause */
     u32 r = stats.remainder + elapsed;                              /* < 2 * period */
     if (r >= period) { r -= period; if (++stats.turns >= GALAXY_TURNS) stats.turns = 0; }
@@ -181,7 +181,7 @@ static void render_globe(void) {
 
     GXSetViewport(0, 0, 512, 384, 0, 1);
     f32 p = (f32)stats.phase * (1.0f / 65536);
-    animate((u8 *)cur_asset, p, ((f32)stats.turns + p) * (1.0f / GALAXY_TURNS));
+    animate((u8 *)cur_asset, p, ((f32)stats.turns + p) * (3.0f / GALAXY_TURNS));
     if (!run_script((u8 *)cur_asset, SCRIPT((u8 *)cur_asset, 1))) { ++stats.errors; }
 
     /* copy to the wallpaper, restoring the cleared EFB the menu expects */

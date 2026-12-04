@@ -4,12 +4,13 @@ A live rotating globe and stereo menu music for Wii and Wii U vWii System Menu 4
 
 [Download the latest release](https://github.com/NITROBOZO/MKWii-Globe/releases/latest) and choose the ZIP for your exact console, region, and System Menu version.
 
-There are two versions. Install one at a time:
+There are three versions. Install one at a time:
 
+- **Live Buttons r5** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r5)): MKW Look r4 plus live 3D Super Mario Galaxy models on the menu buttons, a giant spinning Luma behind Wii Settings, and live Luma and Power Star cards in Data Management.
 - **MKW Look r4** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r4)): recreates Mario Kart Wii's own globe scene live on the GPU, with the animated galaxy, the relief-lit Earth and the blue halo.
 - **Stereo Stream r3.1** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r3.1)): the rendered globe against a starfield.
 
-Both versions play the same stereo menu music.
+All three versions play the same stereo menu music.
 
 | Console | Japan | USA | Europe | Korea |
 | --- | --- | --- | --- | --- |
@@ -17,6 +18,19 @@ Both versions play the same stereo menu music.
 | vWii | v608 | v609 | v610 | |
 
 ## Preview
+
+### Live Buttons r5
+
+| | |
+| --- | --- |
+| ![r5 Wii Menu: the Grand Star and a Luma spin live on the bottom buttons](media/live-buttons-menu.png) | ![r5 message board: comet medal, ? Block and a blue Luma on the buttons](media/live-buttons-board.png) |
+| Wii Menu: Grand Star (Wii button) and Luma (message board) | Message board: comet medal, ? Block (Wii only) and blue Luma |
+| ![r5 Wii Settings: a giant spinning Luma behind blue and pink Luma cards](media/live-buttons-settings.png) | ![r5 Data Management: green and red Power Star cards over the giant Luma](media/live-buttons-data-management.png) |
+| Wii Settings: giant spinning Luma behind live Luma cards | Data Management: live Power Star cards |
+
+The models come from Super Mario Galaxy (the comet medal from Super Mario Galaxy 2) and are drawn live on the GPU every frame. The menu text uses the MARIO font in Europe and USA; Japan and Korea keep the system font. Screenshots: Wii Europe v514 in Dolphin.
+
+### MKW Look r4 and Stereo Stream r3.1
 
 | | MKW Look r4 | Stereo Stream r3.1 |
 | --- | --- | --- |
@@ -40,4 +54,4 @@ The audio update removes 0.88 seconds of quiet lead-in. Existing r3 users can re
 
 ## Source and build
 
-The native players are in `src/`. The regional r3 reader, builder, and Dolphin checks are in `experiments/regional-stream-r3/`. The r4 player is `src/player_look.c`; its scene model is in `experiments/mkw-globe/` and its builder and checks are in `experiments/mkw-look/`. See [BUILD.md](BUILD.md) for private build inputs and commands.
+The native players are in `src/`. The r5 builder, draw modules and checks are in `experiments/live-buttons/`. The regional r3 reader, builder, and Dolphin checks are in `experiments/regional-stream-r3/`. The r4 player is `src/player_look.c`; its scene model is in `experiments/mkw-globe/` and its builder and checks are in `experiments/mkw-look/`. See [BUILD.md](BUILD.md) for private build inputs and commands.
