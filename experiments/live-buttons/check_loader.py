@@ -142,6 +142,15 @@ def run(profile, loop):
                     assert memory.read(frame_head,4)==b'FRMH'
                     result['board_heap']={'free_bytes':memory.u32(frame_head+0x40)-memory.u32(frame_head+0x3c)}
                     result['pass']=result['pass'] and result['board_heap']['free_bytes']>0
+                    # The resource heap is created 0x200000 smaller and the scene pools hold 2+2+6 units (resource_heap patch) so the app heap can hold
+                    # the theme and still fit big channel banners (Retro Rewind's 2.19 MB sound, held twice).
+                    rh=exp_heap(memory,memory.u32(0x81089014))
+                    result['resource_heap']={'size':rh['size'],'free_bytes':rh['free_bytes'],'largest_free':rh['largest_free']}
+                    ah=exp_heap(memory,memory.u32(0x81089030))
+                    result['app_heap']={k:ah[k] for k in ('size','free_bytes','largest_free')}
+                    nb=exp_heap(memory,memory.u32(0x81089020))
+                    result['nand_banner_heap']={'size':nb['size'],'free_bytes':nb['free_bytes']}
+                    result['pass']=result['pass'] and rh['free_bytes']>=0x40000 and nb['free_bytes']>=0x30000
                     extra=buttons+bh[28]
                     images=[bh[9],bh[10]]+[memory.u32(extra+i*12) for i in range(4)]
                     names=('grand-star','galaxy-luma','cyan-luma','comet-medal','blue-chip','orange-chip')

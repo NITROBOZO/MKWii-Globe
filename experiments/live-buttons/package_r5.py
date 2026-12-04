@@ -1,4 +1,4 @@
-'''Live Buttons r5: one validated ZIP per console/region/version -> <root>/dist.
+'''Live Buttons r5.1: one validated ZIP per console/region/version -> <root>/dist.
 
 Each ZIP: themes/<r5 CSM>, themes/<STATIC recovery CSM>, the Priiloader section, README.txt,
 SHA256SUMS.txt. Every build must match its build.json hash and have passed check_loader.py.
@@ -19,8 +19,12 @@ PROFILES = {  # profile: (version, region, console, menu)
 OUT = R / 'dist'
 NL = '\r\n'
 
-GUIDE = '''MKWii Globe - Live Buttons r5
+GUIDE = '''MKWii Globe - Live Buttons r5.1
 {console} {menu} v{version} | 16:9
+
+r5.1 fixes the crash when scrolling in the full-screen channel view onto channels with a large
+banner (for example Retro Rewind or the Super Mii Channel) and makes dialog, memo and keyboard
+text readable again.
 
 MKW Look r4 (Mario Kart Wii's globe scene, stereo menu music) plus:
 - live 3D Super Mario Galaxy models on the menu buttons (Grand Star, Lumas, comet medal,
@@ -42,6 +46,10 @@ Install
 3. Go straight to Priiloader before booting the System Menu. Open System Menu Hacks,
    disable any other MKWii Globe entry (for example r4), enable
    "{hack}", and save. Then launch the System Menu.
+
+Upgrading from r5
+Replace the existing "{hack}" section in hacks_hash.ini with the new one (same
+name and position, so Priiloader keeps it enabled), then install the new CSM.
 
 Switching between r4 and r5
 Install the other version's CSM, then in Priiloader disable the old entry, enable the new one
@@ -77,7 +85,7 @@ for profile, (version, region, console, menu) in PROFILES.items():
     files = {f'themes/{report["csm"]}': csm, f'themes/{static.name}': static.read_bytes(),
              'MKWii Globe - ADD TO hacks_hash.ini.txt': ini, 'README.txt': guide.replace('\n', NL).encode()}
     files['SHA256SUMS.txt'] = ''.join(hashlib.sha256(v).hexdigest() + '  ' + k + NL for k, v in sorted(files.items())).encode()
-    dest = OUT / f'MKWii Globe - Live Buttons r5 - {console} {region} v{version}.zip'
+    dest = OUT / f'MKWii Globe - Live Buttons r5.1 - {console} {region} v{version}.zip'
     tmp = dest.with_suffix('.tmp')
     with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as z:
         for k, v in sorted(files.items()):

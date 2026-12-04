@@ -75,3 +75,18 @@ Set `MARIO_FONT` to `MARIO_Font_v3_Solid.otf`. Per-release addresses are in `exp
     python -B experiments/live-buttons/package_r5.py
 
 The board heap is 0x3C0000 (r4: 0x340000). The Wii Settings scene heap is 1.3 MB on Wii and 1 MB on vWii.
+
+### Memory rebalance (r5.1)
+
+The menu loads a full-screen channel's banner into the MEM2 app heap. While a banner loads, the compressed and decompressed copies exist at the same time, so a large one (Retro Rewind's 2.19 MB banner sound) briefly needs about 4.4 MB in two blocks. The menu does not check the allocation and writes through a null pointer.
+
+The theme's board heap (0x3C0000) also comes from the app heap. The stock board scene instead uses one of three 0x12C000 units in a scene-heap pool. r5.1 adds four Priiloader words that change how the menu sizes its boot heaps (v610 addresses; `build_live.py` maps them for each release):
+
+| v610 address | stock | r5.1 | effect |
+| --- | --- | --- | --- |
+| 0x81333304 | resource heap 0x1200000 | 0x1000000 | its 2.4 MB stays free after boot (300 KB to 2.4 MB left, by region) |
+| 0x8140AEAC | 3 big scene units | 2 | the third one only ever held the board scene |
+| 0x8140AEE0 | 4 medium scene units | 2 (vWii) / 3 (Wii) | at most 1 is used at once on vWii, 2 in Wii Settings |
+| 0x8133332C | pool parent 0x696000 | 0x40C000 / 0x4BB000 | |
+
+The app heap is created last from what remains, so it grows from 21.5 MB to 26.3 MB (vWii) or 25.6 MB (Wii), more than the stock 21.7 MB even with the theme loaded. `check_loader.py` fails a build if the resource heap keeps less than 256 KB free.

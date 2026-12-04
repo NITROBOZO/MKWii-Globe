@@ -300,7 +300,7 @@ def build(variant):
         for k,d in entries.items():
             name=k.split('/')[-1]
             if k.endswith('.brlyt'):
-                new,st=textstyle.restyle(d,bright,TITLE_TEXTS if 'setupSel' in akey else frozenset(),fonts=LATIN)
+                new,st=textstyle.restyle(d,bright,TITLE_TEXTS if 'setupSel' in akey else frozenset(),fonts=LATIN,paper=name.startswith(textstyle.PAPER_LAYOUTS) or 'sofkeybd' in akey)   # keyboard: white keys
                 if new!=d:changes[k]=new
                 for x in ('fonts','texts','materials','dark','hidden'):text_stats[x]+=st.get(x,0)
         if changes:
@@ -339,6 +339,27 @@ def build(variant):
     hooks['sel']=SEL_VT+0x44
     assert bytes(buf[hooks['sel']-p['image_base']+FBASE:][:4])==struct.pack('>I',SEL_FN)
     patches['sel']=struct.pack('>I',ns['sel_draw'])
+    # Boot heaps: the 18 MB resource heap (boot archives: HOME menu, fonts, error screen) keeps 2.4 MB free on
+    # every screen. Create it 0x1C0000 smaller: the app heap (created last, 'the rest') grows by the same amount,
+    # so the theme's board heap no longer starves big channel banners (Retro Rewind / Super Mii crash).
+    hooks['resource_heap']=hooks['sound_heap']-0x40
+    _rw=bytes(buf[hooks['resource_heap']-p['image_base']+FBASE:][:12])
+    assert _rw==struct.pack('>3I',0x3C600120,0x38A00006,0x90010014),(TAG,_rw.hex())   # lis r3,0x120; li r5,6; stw r0,20(r1)
+    patches['resource_heap']=struct.pack('>I',0x3C600100)                               # lis r3,0x100 (18 MB -> 16 MB)
+    # Scene-heap pools (unit heaps; menu ids -> 0x12C000/0xAF000/0xDC00 units). The board scene, the only user of a
+    # third big unit, gets its own heap from the app heap (create_scene_heap), so at most 2 big and 1 medium unit are
+    # ever in use on vWii (measured on every screen). Wii Settings uses 2 medium units at once: keep 3 there.
+    # Keep 2 big + 2/3 medium and shrink their parent (0x696000 -> 0x40C000 vWii / 0x4BB000 Wii).
+    from ppcmatch import Image as _Img, find_unique as _find
+    _pool=_find(_Img('vwii-610-eur'),0x8140AEA4,_Img(profile))[0]
+    assert bytes(buf[_pool-p['image_base']+FBASE:][:12])==struct.pack('>3I',0x3FE00013,0x9BDC0124,0x38800003),(TAG,'big pool')
+    assert bytes(buf[_pool+0x3c-p['image_base']+FBASE:][:4])==struct.pack('>I',0x38800004),(TAG,'medium pool')
+    hooks['pool_big']=_pool+8;patches['pool_big']=struct.pack('>I',0x38800002)        # li r4,2 (was 3 units)
+    hooks['pool_medium']=_pool+0x3c;patches['pool_medium']=struct.pack('>I',0x38800003 if WII else 0x38800002) # li r4,3/2 (was 4)
+    hooks['pool_parent']=hooks['sound_heap']-0x18
+    _pw=bytes(buf[hooks['pool_parent']-p['image_base']+FBASE:][:12])
+    assert _pw==struct.pack('>3I',0x3C600069,0x809E0004,0x38636000),(TAG,_pw.hex())    # lis r3,0x69; lwz r4,4(r30); addi r3,r3,0x6000
+    patches['pool_parent']=struct.pack('>3I',0x3C60004C,0x809E0004,0x3863B000) if WII else struct.pack('>3I',0x3C600041,0x809E0004,0x3863C000)  # 0x4BB000 / 0x40C000
     B.build_harness(p,payload,{k:patches[k] for k in ('heap','board','channel')},out)
     boot=(out/'EMULATOR-ONLY-boot.app').read_bytes();body=read_boot_body(boot)
     for k,a in hooks.items():body[a-p['image_base']:a-p['image_base']+len(patches[k])]=patches[k]

@@ -31,6 +31,11 @@ PILL_TEXTURES = frozenset((
     'it_SelectOn.tpl', 'it_SelectOnCube_a.tpl'))
 
 
+# Layouts whose text sits on a white window or paper (dialogs, Parental Controls, memos, letters): keep the
+# stock text colours there, only the font changes. Matched by layout file name prefix.
+PAPER_LAYOUTS = ('my_DialogWindow_', 'my_ParentalWindow_', 'my_Dialog_a', 'mn_DialogWindow_', 'my_Memo_a',
+                 'my_LetterL', 'LetterS_')
+
 DARK_TEXT = bytes((96, 96, 96))       # label colour on white pill buttons (grey, like the stock labels)
 
 
@@ -61,8 +66,9 @@ def _sections(d):
     return out
 
 
-def restyle(lyt, bright=frozenset(), hidden=frozenset(), fonts=True):
-    """fonts=False keeps every font name (JPN/KOR: the MARIO font has Latin glyphs only)."""
+def restyle(lyt, bright=frozenset(), hidden=frozenset(), fonts=True, paper=False):
+    """fonts=False keeps every font name (JPN/KOR: the MARIO font has Latin glyphs only).
+    paper=True keeps the stock text colours (text on a white window or paper)."""
     d = bytearray(lyt); stats = {'fonts': 0, 'texts': 0, 'materials': 0, 'dark': 0}
     secs = _sections(d)
     textures = []; mat_tex = []
@@ -108,7 +114,7 @@ def restyle(lyt, bright=frozenset(), hidden=frozenset(), fonts=True):
                 dark = on_bright(group)       # tab label: only its own tab picture(s), not the other tab's
             else:
                 dark = on_bright(group) or on_bright(parent)
-            for c in (0x5C, 0x60):
+            for c in (() if paper else (0x5C, 0x60)):
                 d[o + c:o + c + 3] = DARK_TEXT if dark else b'\xff\xff\xff'
             if bytes(d[o + 12:o + 28]).split(b'\0')[0] in hidden:
                 d[o + 0x5F] = 0; d[o + 0x63] = 0             # vertex alpha 0: text removed
@@ -117,7 +123,7 @@ def restyle(lyt, bright=frozenset(), hidden=frozenset(), fonts=True):
     for tag, o, size in secs:
         if tag == b'mat1':
             n = struct.unpack_from('>H', d, o + 8)[0]
-            for i in sorted(text_mats):
+            for i in (() if paper else sorted(text_mats)):
                 if i < n:
                     mo = o + struct.unpack_from('>I', d, o + 12 + 4 * i)[0]
                     struct.pack_into('>4h', d, mo + 0x1C, 255, 255, 255, struct.unpack_from('>h', d, mo + 0x22)[0])
