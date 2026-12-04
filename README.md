@@ -30,18 +30,6 @@ All three versions play the same stereo menu music.
 
 The models come from Super Mario Galaxy (the comet medal from Super Mario Galaxy 2) and are drawn live on the GPU every frame. The menu text uses the MARIO font in Europe and USA; Japan and Korea keep the system font. Screenshots: Wii Europe v514 in Dolphin.
 
-### MKW Look r4 and Stereo Stream r3.1
-
-| | MKW Look r4 | Stereo Stream r3.1 |
-| --- | --- | --- |
-| Wii Menu | ![r4: the relief-lit Earth with its blue halo in front of Mario Kart Wii's galaxy](media/mkw-look-menu.png) | ![r3.1: Wii channels around Earth against a starfield](media/menu-preview.png) |
-| In motion | ![Looping r4 capture: the globe turns while the galaxy nebula scrolls](media/mkw-look-globe.gif) | ![Looping r3.1 preview of the rotating globe](media/rotating-globe.gif) |
-| Scene | Mario Kart Wii's own globe materials, drawn live on the GPU | Globe drawn live on the GPU with lighting fitted to a Blender render |
-| Background | Animated galaxy with nebula, stars and cyan glow | Static starfield |
-| Earth | Relief lighting, rim shading, ocean shine and atmosphere halo | Blender lighting and shading |
-
-r4 screenshot and capture: vWii Europe v610 on real hardware.
-
 ## Install
 
 1. Copy the matched CSM and append its supplied section to your SD card's Priiloader config as described in the ZIP.
