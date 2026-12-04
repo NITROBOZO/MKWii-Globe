@@ -34,7 +34,8 @@ PILL_TEXTURES = frozenset((
 # Layouts whose text sits on a white window or paper (dialogs, Parental Controls, memos, letters): keep the
 # stock text colours there, only the font changes. Matched by layout file name prefix.
 PAPER_LAYOUTS = ('my_DialogWindow_', 'my_ParentalWindow_', 'my_Dialog_a', 'mn_DialogWindow_', 'my_Memo_a',
-                 'my_LetterL', 'LetterS_')
+                 'my_LetterL', 'LetterS_',
+                 'th_HomeBtn_')       # HOME Menu dialog: stock colours, and stock font (the HOME Menu library only loads its own fonts)
 
 DARK_TEXT = bytes((96, 96, 96))       # label colour on white pill buttons (grey, like the stock labels)
 

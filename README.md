@@ -6,7 +6,7 @@ A live rotating globe and stereo menu music for Wii and Wii U vWii System Menu 4
 
 There are three versions. Install one at a time:
 
-- **Live Buttons r5.1** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r5.1)): MKW Look r4 plus live 3D Super Mario Galaxy models on the menu buttons, a giant spinning Luma behind Wii Settings, and live Luma and Power Star cards in Data Management.
+- **Live Buttons r5.2** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r5.2)): MKW Look r4 plus live 3D Super Mario Galaxy models on the menu buttons, a giant spinning Luma behind Wii Settings, and live Luma and Power Star cards in Data Management.
 - **MKW Look r4** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r4)): recreates Mario Kart Wii's own globe scene live on the GPU, with the animated galaxy, the relief-lit Earth and the blue halo.
 - **Stereo Stream r3.1** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r3.1)): the rendered globe against a starfield.
 
@@ -19,7 +19,7 @@ All three versions play the same stereo menu music.
 
 ## Preview
 
-### Live Buttons r5.1
+### Live Buttons r5.2
 
 | | |
 | --- | --- |
@@ -58,4 +58,4 @@ The native players are in `src/`. The r5 builder, draw modules and checks are in
 
 ## Known issue in r3.1 and r4
 
-Scrolling with the arrows in the full-screen channel view onto a channel with a very large banner (for example the Retro Rewind forwarder, whose banner sound is 2.19 MB, or the Super Mii Channel) can show "The system files are corrupted". The theme leaves too little memory for the banner. r5.1 fixes this by rebalancing the menu's boot heaps; see [BUILD.md](BUILD.md#memory-rebalance-r51).
+Scrolling with the arrows in the full-screen channel view onto a channel with a very large banner (for example the Retro Rewind forwarder, whose banner sound is 2.19 MB, or the Super Mii Channel) can show "The system files are corrupted". The theme leaves too little memory for the banner. r5.1 and later fix this by rebalancing the menu's boot heaps; see [BUILD.md](BUILD.md#memory-rebalance-r51).

@@ -300,7 +300,7 @@ def build(variant):
         for k,d in entries.items():
             name=k.split('/')[-1]
             if k.endswith('.brlyt'):
-                new,st=textstyle.restyle(d,bright,TITLE_TEXTS if 'setupSel' in akey else frozenset(),fonts=LATIN,paper=name.startswith(textstyle.PAPER_LAYOUTS) or 'sofkeybd' in akey)   # keyboard: white keys
+                new,st=textstyle.restyle(d,bright,TITLE_TEXTS if 'setupSel' in akey else frozenset(),fonts=LATIN and not name.startswith('th_HomeBtn_'),paper=name.startswith(textstyle.PAPER_LAYOUTS) or 'sofkeybd' in akey)   # keyboard: white keys
                 if new!=d:changes[k]=new
                 for x in ('fonts','texts','materials','dark','hidden'):text_stats[x]+=st.get(x,0)
         if changes:
