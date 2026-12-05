@@ -20,9 +20,21 @@ static void obs_update(u8 *a, f32 turn) {
  * slides with the channel grid. GLBG +56 = table (count, then per model: script offset, script bytes, params
  * offset), +60 = 'PAGE'. Channel-grid scene (vWii 6.1.0, chpage_watch.py): +0xCC page (0..3, updated when a
  * scroll ends), +0xC0 scroll state (1 idle, 12/14 scrolling right, 11/13 scrolling left). The grid itself moves
- * one page with smoothstep(frame/20) (measured with scroll_find.py), which is reproduced here frame by frame. */
+ * one page with smoothstep(frame/20) (measured with scroll_find.py), which is reproduced here frame by frame.
+ * Regular Wii 4.3 (decomp ipl::scene::ChannelSelect, measured on v514 in Dolphin): the class has one int less
+ * before mCurrentPage, so page = +0xC8 (+0xCC is mMaxPages there), thumb half-size = +0xD0/+0xD4, and the state enum
+ * has one entry less, so every scroll state is 1 lower (next page 11/13, previous 10/12, drag 26/25).
+ * build_live.py defines the Wii values; the defaults are the vWii ones. */
+#ifndef OFF_CHANNEL_PAGE
 #define OFF_CHANNEL_PAGE 0xCC
+#endif
 #define OFF_CHANNEL_SCROLL 0xC0
+#ifndef CHANNEL_STATE_BIAS
+#define CHANNEL_STATE_BIAS 0                          /* added to the state before comparing with the vWii codes */
+#endif
+#ifndef OFF_CHANNEL_THUMB
+#define OFF_CHANNEL_THUMB 0xD4                        /* mChanThumbOff_X, _Y */
+#endif
 #define OBS_SPACING 512.0f
 static u32 obs_init, obs_tick, obs_page, obs_from = 0xffffffffu;
 static f32 obs_pos;
@@ -262,10 +274,135 @@ static void pl_models(u8 *a, const u32 *tab, f32 turn, int dir, u32 pg) {
    (nw4r DrawInfo flag MultipleViewMtxOnDraw: Pane::LoadMtx multiplies the view in, CalculateMtx leaves it out). */
 #define OBJ_DRAWINFO 0x298                             /* layout::Object.mDrawInfo: +4 view MTX34, +0x50 flags */
 static f32 obs_view0[12]; static u32 obs_view0_ok;
+#ifdef OBS_THUMB_PREDICT
+/* Wii 4.3 (measured on v514 in Dolphin, lag_probe.py): this code runs ~1 ms BEFORE the menu moves the channel panes for
+   the frame that is then drawn, so a view built from the root translate is one frame behind. While the grid moves (page
+   scroll: up to 65 units/frame; channel menu <-> calendar) the scaled thumbnail then trails its frame and its clip by
+   (1 - s) * speed, ~20 units. So the centre is predicted per ChannelObj from its last two moves (2nd order: the menu
+   moves with a smoothstep, a cubic, so the error stays ~2 units at the start/end of a move). A jump (> 300 units, e.g.
+   a page restore) is not predicted. */
+#define PRED_N 72
+static struct { u32 obj, tick; f32 x, y, dx, dy, px, py; } obs_pred[PRED_N];
+static u32 obs_pred_tick;
+static void obs_predict(u32 obj, f32 *px, f32 *py) {
+    static const u16 l[2] = {0x30, 0x48};                          /* thumbnail, else cursor layout */
+    u32 ref = 0;
+    for (u32 k = 0; k < 2 && !ref; ++k) {
+        u32 o = *(u32 *)(obj + l[k]), r;
+        if (o && readable(o, 0x18) && (r = *(u32 *)(o + 0x14)) && readable(r, 0x38)) ref = r;
+    }
+    if (!ref) return;
+    f32 x = *(f32 *)(ref + 0x2C), y = *(f32 *)(ref + 0x30);
+    u32 j, freej = PRED_N;
+    for (j = 0; j < PRED_N && obs_pred[j].obj != obj; ++j)
+        if (freej == PRED_N && obs_pred_tick - obs_pred[j].tick > 1) freej = j;  /* not seen in the last frame */
+    int known = j < PRED_N && obs_pred_tick - obs_pred[j].tick == 1;
+    if (j == PRED_N) { if (freej == PRED_N) return; j = freej; }
+    f32 dx = 0, dy = 0, p = 0, q = 0;
+    if (known) {
+        dx = x - obs_pred[j].x; dy = y - obs_pred[j].y;
+        if (dx > 300.0f || dx < -300.0f || dy > 300.0f || dy < -300.0f) dx = dy = 0;   /* a jump, not a move */
+        else { p = dx + (dx - obs_pred[j].dx); q = dy + (dy - obs_pred[j].dy); }
+    }
+    obs_pred[j].obj = obj; obs_pred[j].tick = obs_pred_tick; obs_pred[j].x = x; obs_pred[j].y = y;
+    obs_pred[j].dx = dx; obs_pred[j].dy = dy; obs_pred[j].px = p; obs_pred[j].py = q;
+    *px = p; *py = q;
+}
+/* Exact grid moves (measured on v514 in Dolphin, state_vs_move.py): the whole channel grid is moved by two panes of the
+   scene layout (RootPane > N_Ch > N_ChAll), along a smoothstep curve sm(c/N) = 3x^2 - 2x^3:
+   - page scroll: N_ChAll.translate.x 0 -> -+640 * sm(c/20), c = 1..19 (next page: negative), then back to 0 while the
+     menu re-assigns the pages (the thumbnails reach the full 640 * global x scale and stay). It starts one frame after
+     the state turns 13 (next) / 12 (previous); drag scroll 26 / 25 likewise.
+   - calendar: N_Ch.translate.y -30 + 423 * sm(c/17) while opening (state 5, starts one frame after it), the reverse
+     while closing (state 2, after ~5 frames at the top whose start is not known in advance).
+   obs_grid_move gives the global move of the grid in the frame about to be drawn (pane value -> c on the curve ->
+   next point), and 0 if the grid is not on one of these curves (then obs_predict's guess is used). */
+static f32 obs_smooth(f32 x) { return x * x * (3.0f - 2.0f * x); }
+/* Slot frames (Picture_0k_NN, channel_layout.slot_frames): texture coordinate set 1 maps the page background so that the
+   frame's corners match the screen while the grid is at rest. While the grid moves, set 1 is moved with it here: original
+   coordinates (kept per pane, checked by name) + the frame's offset from its rest place, so the copied background stays
+   where the screen's is. Picture: +0xE5 coordinate set count, +0xE8 sets (8 f32 each: TL, TR, BL, BR). dx/dy: offset of
+   the frame from its rest place in the coming frame, global units. */
+static struct { u32 p, n0, n1; f32 uv[8]; } obs_fuv[64];
+static u32 obs_fuv_next;
+static void obs_frame_uv(u32 fr, f32 w, f32 h, f32 dx, f32 dy) {
+    if (!readable(fr, 0xEC) || *(u8 *)(fr + 0xE5) < 2) return;
+    u32 tc = *(u32 *)(fr + 0xE8);
+    if (!tc || !readable(tc, 64)) return;
+    f32 *uv = (f32 *)(tc + 32);
+    u32 n0 = *(u32 *)(fr + 0xB4 + 8), n1 = *(u32 *)(fr + 0xB4 + 12), j;
+    for (j = 0; j < 64 && obs_fuv[j].p != fr; ++j) ;
+    if (j == 64 || obs_fuv[j].n0 != n0 || obs_fuv[j].n1 != n1) {   /* new pane (or a recreated layout): its own values */
+        if (j == 64) { j = obs_fuv_next; obs_fuv_next = (obs_fuv_next + 1) & 63; }
+        obs_fuv[j].p = fr; obs_fuv[j].n0 = n0; obs_fuv[j].n1 = n1;
+        for (u32 k = 0; k < 8; ++k) obs_fuv[j].uv[k] = uv[k];
+    }
+    const f32 *u0 = obs_fuv[j].uv;
+    f32 gsx = *(f32 *)(fr + 0x84), gsy = *(f32 *)(fr + 0x84 + 20);
+    if (w <= 0 || h <= 0 || gsx == 0 || gsy == 0) return;
+    f32 du = (u0[2] - u0[0]) / (w * gsx) * dx, dv = -(u0[5] - u0[1]) / (h * gsy) * dy;
+    for (u32 k = 0; k < 8; k += 2) { uv[k] = u0[k] + du; uv[k + 1] = u0[k + 1] + dv; }
+}
+static u32 obs_child(u32 p, char c3, char c4) {                /* child "N_Ch" + c4 (0 = "N_Ch", 'A' = "N_ChAll") */
+    if (!p || !readable(p, 0xC4)) return 0;
+    u32 n = *(u32 *)(p + 0x14);
+    for (u32 g = 0; g < 32 && n && n != p + 0x14 && readable(n - 4, 0xC4); ++g, n = *(u32 *)n) {
+        const char *nm = (const char *)(n - 4 + 0xB4);
+        if (nm[0] == 'N' && nm[1] == '_' && nm[2] == 'C' && nm[3] == c3 && nm[4] == c4) return n - 4;
+    }
+    return 0;
+}
+static int obs_on_curve(f32 a, f32 span, u32 steps, u32 *c) {   /* a = span * sm(c/steps) for some c (0..steps)? */
+    for (u32 k = 0; k <= steps; ++k) {
+        f32 d = span * obs_smooth((f32)k / (f32)steps) - a;
+        if (d > -0.05f && d < 0.05f) { *c = k; return 1; }
+    }
+    return 0;
+}
+/* also gives the two panes' values for the coming frame (*pv: N_ChAll.x, *po: N_Ch.y + 30; the current ones when the
+   move is unknown); N_ChAll snaps back to 0 at the end of a page scroll, the thumbnails do not (*gx). */
+static int obs_grid_move(u32 scene, f32 *gx, f32 *gy, f32 *pv, f32 *po) {
+    u32 ly = *(u32 *)(scene + 0x68), root = 0;
+    *gx = *gy = *pv = *po = 0;
+    if (ly && readable(ly, 0x18)) root = *(u32 *)(ly + 0x14);
+    u32 nch = obs_child(root, 'h', 0), nall = obs_child(nch, 'h', 'A');
+    if (!nch || !nall) return 0;
+    u32 st = *(u32 *)(scene + OFF_CHANNEL_SCROLL), c;
+    f32 sx = *(f32 *)(root + 0x84), sy = *(f32 *)(root + 0x84 + 20);
+    f32 v = *(f32 *)(nall + 0x2C), a = v < 0 ? -v : v, o = *(f32 *)(nch + 0x30) + 30.0f;
+    *pv = v; *po = o;
+#ifdef OBS_THUMBS_IN_DRAW
+    /* called from board_draw, i.e. after the menu's calc of the frame being drawn: everything is current, no move to
+       predict (this also covers the first frame of a rebuilt scene and frames the menu waits before moving) */
+    (void)st; (void)c; (void)sx; (void)sy; (void)a;
+    return 1;
+#endif
+    if (a < 0.01f) {                                             /* pages at rest: a scroll starts now? */
+        f32 d = 640.0f * obs_smooth(1.0f / 20);
+        if (st == 13 || st == 26) { *gx = -d * sx; *pv = -d; }
+        else if (st == 12 || st == 25) { *gx = d * sx; *pv = d; }
+    } else {
+        if (!obs_on_curve(a, 640.0f, 20, &c) || c >= 20) return 0;
+        f32 n = 640.0f * obs_smooth((f32)(c + 1) / 20), sg = v < 0 ? -1.0f : 1.0f;
+        *gx = (n - a) * sg * sx; *pv = c + 1 >= 20 ? 0.0f : n * sg;
+    }
+    if (o < 0.01f && o > -0.01f) {                               /* grid at its height: the calendar opens now? */
+        if (st == 5) { *po = 423.0f * obs_smooth(1.0f / 17); *gy = *po * sy; }
+    } else {
+        if (!obs_on_curve(o, 423.0f, 17, &c)) return 0;
+        f32 n = o;
+        if (st == 5) { if (c < 17) n = 423.0f * obs_smooth((f32)(c + 1) / 17); }
+        else if (c > 0 && c < 17) n = 423.0f * obs_smooth((f32)(c - 1) / 17);   /* closing */
+        else if (c == 17) return 0;                              /* waiting at the top: start unknown */
+        *gy = (n - o) * sy; *po = n;
+    }
+    return 1;
+}
+#endif
 static void obs_thumbs(u32 scene) {
     const f32 s = OBS_THUMB_SCALE;
     if (!readable(scene, 0xF4)) return;
-    f32 *off = (f32 *)(scene + 0xD4);
+    f32 *off = (f32 *)(scene + OFF_CHANNEL_THUMB);
     /* stock half-size -> scaled, once per scene. setChannelScissor adds a fixed 1-pixel margin, which the stock frame
        overlay (Picture_0x, 1 unit taller than a cell per side) exactly covers; the per-slot frames are scaled, so the clip
        loses the unscaled part of that margin, otherwise banner parts just outside the visible area leak as lines. */
@@ -273,8 +410,17 @@ static void obs_thumbs(u32 scene) {
        kept 2.5 units inside the scaled frame on every side, as the stock clip is horizontally (85 vs 87.5). */
     if (off[1] == 48.0f) { off[0] = off[0] * s - 2.5f; off[1] = off[1] * s - 2.5f; }
     u32 obj = *(u32 *)(scene + 0x58); u32 link = *(u16 *)(scene + 0x62);   /* mChanList: head, link offset */
+#ifdef OBS_THUMB_PREDICT
+    ++obs_pred_tick;
+    f32 gmx, gmy, gpv, gpo; int gmv = obs_grid_move(scene, &gmx, &gmy, &gpv, &gpo);   /* exact grid move, when known */
+#endif
     for (u32 i = 0; i < 64 && obj && readable(obj, 0x4C); ++i) {
         static const u16 lyt[4] = {0x30, 0x38, 0x40, 0x48};             /* thumb, no-disk, disk, cursor layouts */
+#ifdef OBS_THUMB_PREDICT
+        f32 px = 0, py = 0; obs_predict(obj, &px, &py);
+        if (gmv) { px = gmx; py = gmy; }
+        for (u32 j = 0; j < PRED_N; ++j) if (obs_pred[j].obj == obj) { obs_pred[j].px = px; obs_pred[j].py = py; break; }
+#endif
         for (u32 k = 0; k < 4; ++k) {
             u32 o = *(u32 *)(obj + lyt[k]);
             if (!o || !readable(o, OBJ_DRAWINFO + 0x54)) continue;
@@ -286,7 +432,11 @@ static void obs_thumbs(u32 scene) {
                 *flag |= 0x80;
             }
             const f32 *V = obs_view0, *t = (const f32 *)(root + 0x2C);
+#ifdef OBS_THUMB_PREDICT
+            f32 tx = (t[0] + px) * (1.0f - s), ty = (t[1] + py) * (1.0f - s);
+#else
             f32 tx = t[0] * (1.0f - s), ty = t[1] * (1.0f - s);        /* A = [s 0 0 tx; 0 s 0 ty; 0 0 1 0] */
+#endif
             for (u32 r = 0; r < 3; ++r) {
                 const f32 *a = V + 4 * r; f32 *d = v + 4 * r;
                 d[0] = a[0] * s; d[1] = a[1] * s; d[2] = a[2];
@@ -296,6 +446,106 @@ static void obs_thumbs(u32 scene) {
         if (!readable(obj + link, 8)) break;
         obj = *(u32 *)(obj + link + 4);
     }
+#ifdef OBS_HIDE_EMPTY_FRAMES
+    /* Empty-slot frames (owner report 2026-12-05, Wii v514): the per-slot frames Picture_0k_NN (channel_layout.py
+       slot_frames, children of Picture_00..04 under N_Ch/N_ChAll of the scene layout) fill their corners with the page
+       background, which lines up with the screen only while the grid is still, so an empty slot's frame is invisible at
+       rest but shows as an outline while pages scroll or the calendar opens. Every slot has a ChannelObj; an empty one
+       has no thumbnail file (+0x2C) and is not the disc channel (scene +0x90). Its frame is the Picture_0k_NN pane at
+       the same global position as its base pane (+0x28). Empty -> size 0 (draws nothing), else the frame's size back.
+       (The visible flag is no use: the menu sets it again every frame after this runs; the size it never touches.) */
+    {
+        static f32 fw, fh;                                   /* frame size, learnt from the layout as built */
+        u32 lroot = 0, ly = *(u32 *)(scene + 0x68), disc = *(u32 *)(scene + 0x90);
+        if (ly && readable(ly, 0x18)) lroot = *(u32 *)(ly + 0x14);
+        /* pane: +0x14 child list (next at node+0, node = child+4, end = pane+0x14), +0x4C size, +0x84 global MTX34,
+           +0xB4 name. Path: RootPane > N_Ch > N_ChAll > Picture_0k (k 0..4) > Picture_0k_NN */
+        u32 p = lroot;
+        for (u32 depth = 0; depth < 2 && p && readable(p, 0xC4); ++depth) {      /* RootPane -> N_Ch -> N_ChAll */
+            u32 n = *(u32 *)(p + 0x14), q = 0;
+            for (u32 g = 0; g < 32 && n && n != p + 0x14 && readable(n - 4, 0xC4); ++g, n = *(u32 *)n) {
+                const char *nm = (const char *)(n - 4 + 0xB4);
+                if (nm[0] == 'N' && nm[1] == '_' && nm[2] == 'C' && nm[3] == 'h' && (depth ? nm[4] == 'A' : nm[4] == 0)) { q = n - 4; break; }
+            }
+            p = q;
+        }
+        f32 fdx = 0, fdy = 0, tdx = 0, tdy = 0;     /* predicted moves this frame: frames (with the panes), thumbnails */
+#ifdef OBS_THUMB_PREDICT
+        {   /* frames move with N_ChAll / N_Ch (which snap back at the end of a page scroll), thumbnails do not */
+            u32 nch = obs_child(lroot, 'h', 0), nall = obs_child(nch, 'h', 'A');
+            if (nch && nall) {
+                fdx = (gpv - *(f32 *)(nall + 0x2C)) * *(f32 *)(lroot + 0x84);
+                fdy = (gpo - (*(f32 *)(nch + 0x30) + 30.0f)) * *(f32 *)(lroot + 0x84 + 20);
+            }
+            if (gmv) { tdx = gmx; tdy = gmy; } else { tdx = fdx; tdy = fdy; }
+        }
+#endif
+        if (p) {
+            u32 n = *(u32 *)(p + 0x14);
+            for (u32 g = 0; g < 48 && n && n != p + 0x14 && readable(n - 4, 0xC4); ++g, n = *(u32 *)n) {
+                u32 fp = n - 4; const char *nm = (const char *)(fp + 0xB4);
+                if (nm[0] != 'P' || nm[7] != '_' || nm[8] != '0' || nm[9] < '0' || nm[9] > '4' || nm[10]) continue;
+                u32 c = *(u32 *)(fp + 0x14);
+                for (u32 h = 0; h < 16 && c && c != fp + 0x14 && readable(c - 4, 0xC4); ++h, c = *(u32 *)c) {
+                    u32 fr = c - 4; f32 *sz = (f32 *)(fr + 0x4C);
+                    if (!fw && sz[0] > 0 && sz[1] > 0) { fw = sz[0]; fh = sz[1]; }
+                    /* where this frame and each thumbnail are drawn in the coming frame (the menu re-assigns the pages
+                       when a page scroll ends, so matching on the current positions is one frame late there) */
+                    f32 x = *(f32 *)(fr + 0x84 + 12) + fdx, y = *(f32 *)(fr + 0x84 + 28) + fdy;
+                    /* no thumbnail there (yet: the first frames of a rebuilt scene, calendar closing) = nothing to frame */
+                    u32 empty = 1, o2 = *(u32 *)(scene + 0x58);
+                    for (u32 i = 0; i < 64 && o2 && readable(o2, 0x34); ++i, o2 = *(u32 *)(o2 + link + 4)) {
+                        u32 tl = *(u32 *)(o2 + 0x30), b;
+                        if (!tl || !readable(tl, 0x18) || !(b = *(u32 *)(tl + 0x14)) || !readable(b, 0x38)) continue;
+                        f32 dx = *(f32 *)(b + 0x2C) + tdx - x, dy = *(f32 *)(b + 0x30) + tdy - y;
+                        if (dx > -1.0f && dx < 1.0f && dy > -1.0f && dy < 1.0f) { empty = !*(u32 *)(o2 + 0x2C) && o2 != disc; break; }
+                        if (!readable(o2 + link, 8)) break;
+                    }
+                    if (empty) { sz[0] = 0; sz[1] = 0; }
+                    else if (fw && !sz[0]) { sz[0] = fw; sz[1] = fh; }
+#ifdef OBS_THUMB_PREDICT
+                    /* rest place: N_ChAll.x + the page's x (Picture_0k) = 0 and N_Ch at its height */
+                    if (!empty) obs_frame_uv(fr, fw, fh, (gpv + *(f32 *)(fp + 0x2C)) * *(f32 *)(lroot + 0x84), gpo * *(f32 *)(lroot + 0x84 + 20));
+#endif
+                }
+            }
+        }
+    }
+#endif
+#ifdef OFF_SCENE_DISK_EXTRA
+#ifndef OBS_DISC_DX
+    /* the clip is kept 2.5 units inside the scaled frame (x aspect 1.37) plus the 1-pixel scissor margin, so the scaled
+       tile's edge sits a little further in than a plain scale: move the disc right so it just touches the tile
+       (owner, 2026-12-05: 0 left a few pixels of gap, 4 overlapped the channel by a few pixels) */
+#define OBS_DISC_DX 2.0f
+#endif
+    /* Wii 4.3: the inserted disc that peeks out of the Disc Channel tile belongs to scene layouts (mpNoDiskLayout +0x84,
+       mpDiskInOutLyt +0x9C), not to the ChannelObj. The menu puts their root on the disc tile's centre (stock and SMG,
+       measured on v514 in Dolphin), so they get the same treatment as the thumbnails: scaled about their own root, and
+       the disc stays half under the tile's left edge as on the stock tile. */
+    if (obs_view0_ok) {
+        static const u16 extra[2] = OFF_SCENE_DISK_EXTRA;
+        f32 px = 0, py = 0;                                  /* the disc ChannelObj's predicted move (see obs_predict) */
+#ifdef OBS_THUMB_PREDICT
+        for (u32 j = 0; j < PRED_N; ++j)
+            if (obs_pred[j].obj == *(u32 *)(scene + 0x90) && obs_pred[j].tick == obs_pred_tick) { px = obs_pred[j].px; py = obs_pred[j].py; break; }
+#endif
+        for (u32 k = 0; k < 2; ++k) {
+            u32 o = *(u32 *)(scene + extra[k]), root;
+            if (!o || !readable(o, OBJ_DRAWINFO + 0x54)) continue;
+            if (!(root = *(u32 *)(o + 0x14)) || !readable(root, 0x38)) continue;
+            const f32 *t = (const f32 *)(root + 0x2C);
+            f32 tx = (t[0] + px) * (1.0f - s), ty = (t[1] + py) * (1.0f - s);
+            f32 *v = (f32 *)(o + OBJ_DRAWINFO + 4); u8 *flag = (u8 *)(o + OBJ_DRAWINFO + 0x50);
+            *flag |= 0x80;
+            for (u32 r = 0; r < 3; ++r) {
+                const f32 *a = obs_view0 + 4 * r; f32 *d = v + 4 * r;
+                d[0] = a[0] * s; d[1] = a[1] * s; d[2] = a[2];
+                d[3] = a[0] * tx + a[1] * ty + a[3] + (r == 0 ? OBS_DISC_DX : 0.0f);
+            }
+        }
+    }
+#endif
 }
 #endif
 /* Message board (calendar): day scrolls slide planets like channel pages. Found in Dolphin (v610 EUR): the board
@@ -303,6 +553,11 @@ static void obs_thumbs(u32 scene) {
    child scene (vtable BOARD_DAYS_VTABLE) has +0xF4 set while the next-day arrow is active and +0xF8 for previous. */
 #ifndef BOARD_DAYS_VTABLE
 #define BOARD_DAYS_VTABLE 0x8164f248u
+#endif
+/* Wii 4.3 (v514, board_watch.py 2026-12-05): the arrow flags are 8 bytes further, +0xFC next, +0x100 previous */
+#ifndef BOARD_DAYS_NEXT
+#define BOARD_DAYS_NEXT 0xF4
+#define BOARD_DAYS_PREV 0xF8
 #endif
 static u32 obs_board; static int obs_bdir;               /* board scene (set in board_draw), direction of the scroll */
 static int obs_board_dir(void) {
@@ -312,8 +567,8 @@ static int obs_board_dir(void) {
     if (!obs_bdir) {                                     /* a day scroll starts: next unless the previous arrow is on */
         obs_bdir = 1;
         u32 c = *(u32 *)(b + 8);
-        for (u32 i = 0; i < 16 && c && readable(c, 0xFC); ++i, c = *(u32 *)(c + 0xC))
-            if (*(u32 *)c == BOARD_DAYS_VTABLE) { if (*(u32 *)(c + 0xF8) && !*(u32 *)(c + 0xF4)) obs_bdir = -1; break; }
+        for (u32 i = 0; i < 16 && c && readable(c, BOARD_DAYS_PREV + 4); ++i, c = *(u32 *)(c + 0xC))
+            if (*(u32 *)c == BOARD_DAYS_VTABLE) { if (*(u32 *)(c + BOARD_DAYS_PREV) && !*(u32 *)(c + BOARD_DAYS_NEXT)) obs_bdir = -1; break; }
     }
     return obs_bdir;
 }
@@ -325,11 +580,11 @@ static void obs_models(u8 *a, f32 turn) {
     if (!n) return;
     u32 scene = stats.scene;
     int dir = 0; u32 pg = obs_page;
-#ifdef OBS_THUMB_SCALE
+#if defined(OBS_THUMB_SCALE) && !defined(OBS_THUMBS_IN_DRAW)
     if (scene) obs_thumbs(scene);
 #endif
     if (scene && readable(scene, OFF_CHANNEL_PAGE + 4)) {
-        u32 sc = *(u32 *)(scene + OFF_CHANNEL_SCROLL); pg = *(u32 *)(scene + OFF_CHANNEL_PAGE);
+        u32 sc = *(u32 *)(scene + OFF_CHANNEL_SCROLL) + CHANNEL_STATE_BIAS; pg = *(u32 *)(scene + OFF_CHANNEL_PAGE);
         /* 11-14: page scroll (buttons / pointer at the edge); 27/28: page change while dragging a channel */
         dir = (sc == 12 || sc == 14 || sc == 28) ? 1 : (sc == 11 || sc == 13 || sc == 27) ? -1 : 0;
         if (pg > 63) { pg = obs_page; dir = 0; }

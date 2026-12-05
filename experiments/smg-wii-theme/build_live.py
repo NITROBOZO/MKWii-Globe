@@ -96,6 +96,12 @@ def build(variant):
         source=source.replace('static void render_globe(void)','#define PREVIEW_MODULE_PTR %#x\n'%PREVIEW_PTR+'static void render_globe(void)',1)
         source=source.replace('static void render_globe(void)','#define BOARD_DAYS_VTABLE %#xu   /* calendar arrows scene (first board child), read in Dolphin per profile */\n'%{'vwii-610-eur':0x8164f248,'vwii-609-usa':0x8164ef48,'vwii-608-jpn':0x8167f868,'wii-514-eur':0x8164c4f0,'wii-513-usa':0x8164c230,'wii-512-jpn':0x8167cb10,'wii-518-kor':0x816210f8}[profile]+'static void render_globe(void)',1)
         source=source.replace('u32 board = (u32)scene; ++board_stats.calls;','u32 board = (u32)scene; obs_board = board; ++board_stats.calls;',1);assert 'obs_board = board;' in source   # calendar planets (obs.c)
+        # regular Wii 4.3 ChannelSelect layout (obs.c: page +0xC8, thumb half-size +0xD0, scroll states 1 lower; measured v514)
+        if WII:source=source.replace('static void render_globe(void)','#define OFF_CHANNEL_PAGE 0xC8\n#define OFF_CHANNEL_THUMB 0xD0\n#define CHANNEL_STATE_BIAS 1\n#define OFF_SCENE_DISK_EXTRA {0x84, 0x9C}\n#define OBS_THUMB_PREDICT 1\n#define OBS_HIDE_EMPTY_FRAMES 1\n#define BOARD_DAYS_NEXT 0xFC\n#define BOARD_DAYS_PREV 0x100\n#define OBS_THUMBS_IN_DRAW 1\nstatic void render_globe(void)',1)
+        # Wii: thumbnails / slot frames are set in board_draw (draw phase, after the menu's calc of that frame) instead of
+        # after the frame copy, which was one frame early for everything the menu moves or creates (owner reports, v514)
+        if WII and (LAYOUT=='sides' or _ED):
+            source=source.replace('stats.scene = channel; board_stats.child = channel;','stats.scene = channel; board_stats.child = channel; if (channel) obs_thumbs(channel);',1);assert 'if (channel) obs_thumbs(channel);' in source
         if LAYOUT=='sides' or _ED:source=source.replace('static void render_globe(void)','#define OBS_THUMB_SCALE %gf\n'%channel_layout.THUMB+'static void render_globe(void)',1)
         source=source.replace('static void render_globe(void)',(R/'experiments/comet-observatory/obs.c').read_text()+'static void render_globe(void)',1)
         anchor='    if (!run_script((u8 *)cur_asset, SCRIPT((u8 *)cur_asset, 1)))'

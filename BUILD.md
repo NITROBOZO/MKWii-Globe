@@ -118,3 +118,11 @@ OBS_LAYOUT=editor python -B experiments/smg-wii-theme/build_live.py r4 --profile
 OBS_LAYOUT=editor python -B experiments/smg-wii-theme/check_loader.py r4 --strict-gx --mmu --profile <profile>
 python -B experiments/smg-wii-theme/package_smg1.py
 ```
+
+## SMG v1.1: regular Wii fixes
+
+The four regular Wii profiles define ChannelSelect page +0xC8, clip half-size +0xD0/+0xD4 and a scroll-state bias of one. Calendar day-arrow flags are +0xFC (next) and +0x100 (previous). vWii retains its original offsets and binary output.
+
+`OBS_THUMBS_IN_DRAW` updates thumbnail/cursor matrices, disc scene layouts, empty-slot frames and corner-background UVs from `board_draw`, after the menu calculates the current frame and before drawing its channels. This also covers rebuilt channel scenes on return from the calendar. Disc scene layouts at +0x84/+0x9C are scaled with the tile, with a 2-unit horizontal adjustment. The Priiloader patch remains byte-identical to SMG v1.
+
+All seven CSMs were rebuilt and checked with `check_loader.py r4 --profile <profile> --mmu`. Matching build/test hashes, Priiloader sections, ZIP contents and SHA256 manifests were verified. The vWii 608/609/610 CSMs reproduce v1 exactly. Automated tests do not establish hardware or interactive transition coverage for every region.

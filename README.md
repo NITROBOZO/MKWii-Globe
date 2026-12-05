@@ -4,7 +4,7 @@ A live rotating globe and stereo menu music for Wii and Wii U vWii System Menu 4
 
 [Download the latest release](https://github.com/NITROBOZO/MKWii-Globe/releases/latest) and choose the ZIP for your exact console, region, and System Menu version.
 
-**New: SMG Wii Theme version 1** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/smg-v1)), a separate Super Mario Galaxy theme built on Live Buttons r5.2: the Comet Observatory sky with a live 3D planet on every channel page (74 planets from Super Mario Galaxy 1 and 2, streamed from the theme file), the same planets on the message board days, the 12 channels in a ring around the planet, and the Super Mario Galaxy Title Theme as menu music. Its sources are in `experiments/smg-wii-theme/`, `experiments/comet-observatory/` and `experiments/slot-editor/`.
+**SMG Wii Theme v1.1 (Wii fixes)** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/smg-v1.1)), a separate Super Mario Galaxy theme built on Live Buttons r5.2: the Comet Observatory sky with a live 3D planet on every channel page (74 planets from Super Mario Galaxy 1 and 2, streamed from the theme file), the same planets on the message board days, the 12 channels in a ring around the planet, and the Super Mario Galaxy Title Theme as menu music. Its sources are in `experiments/smg-wii-theme/`, `experiments/comet-observatory/` and `experiments/slot-editor/`.
 
 MKWii Globe has three versions. Install one at a time:
 
@@ -32,6 +32,18 @@ A Super Mario Galaxy theme for the same seven System Menus (16:9), released sepa
 It uses the same Priiloader patch as Live Buttons r5.2 under the name "SMG Wii Theme v1 vNNN": enable only one MKWii Globe or SMG Wii Theme entry. The ZIP guide has the install, switch and removal steps.
 
 ## Preview
+
+### SMG Wii Theme v1.1
+
+| Channel menu | Message board |
+| --- | --- |
+| ![SMG channel ring around a live 3D planet against the Comet Observatory sky](media/smg-theme-menu.png) | ![Message board with a live SMG planet and Galaxy models on its buttons](media/smg-theme-board.png) |
+
+Development screenshots from Wii Europe v514 in Dolphin. Planets are chosen from 74 SMG1/SMG2 models.
+
+**v1.1 fixes for regular Wii:** correctly scaled channel clipping, attached Disc Channel disc icon, clean channel frames during page scrolls and calendar transitions, and planet movement that follows the calendar arrow. All seven regional packages passed automated Dolphin tests with MMU enabled; these checks cover startup, streaming, rendering and memory. The vWii CSMs are unchanged from v1.
+
+**Upgrading from SMG v1:** install the new CSM for your exact console, region and version. Keep the existing matching SMG Priiloader hack enabled; its bytes and name are unchanged. The CSM and hack names retain `v1` for compatibility. Wii v512/v513/v518 have automated Dolphin coverage; the transition fixes were also checked interactively on Wii v514 in Dolphin. Hardware confirmation of the final fixes is pending.
 
 ### Live Buttons r5.2
 
