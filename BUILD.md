@@ -90,3 +90,31 @@ The theme's board heap (0x3C0000) also comes from the app heap. The stock board 
 | 0x8133332C | pool parent 0x696000 | 0x40C000 / 0x4BB000 | |
 
 The app heap is created last from what remains, so it grows from 21.5 MB to 26.3 MB (vWii) or 25.6 MB (Wii), more than the stock 21.7 MB even with the theme loaded. `check_loader.py` fails a build if the resource heap keeps less than 256 KB free.
+
+## SMG Wii Theme version 1
+
+A separate theme built on the Live Buttons r5.2 toolchain (`experiments/smg-wii-theme/`, same Priiloader patch,
+renamed "SMG Wii Theme v1 vNNN" in the release ZIPs). Private inputs: your own Super Mario Galaxy and Super Mario
+Galaxy 2 discs (planet archives and `AudioRes/Stream`), in addition to the r5 inputs.
+
+- Planets (`experiments/comet-observatory/build_obs.py`): 74 SMG1/SMG2 planets are converted to self-contained GPU
+  blobs and appended to the CSM after the U8 archive, 64 KB aligned. `obs.c` (linked into the r5 draw module) streams
+  one planet at a time into three RAM slots through the System Menu's own ES calls, sharing the music reader's
+  content handle under its mutex (absolute seeks, adaptive 2-16 KB chunks, no reads during a page scroll). Each
+  planet is fitted to the screen at build time, including its animated extent.
+- Channel ring (`channel_layout.py`, mode `editor`): reads `experiments/slot-editor/mkwii-globe-slot-layout-balanced.json`
+  (made with `Slot Editor.html`). The menu places a thumbnail at its slot pane but draws it at a fixed size, so
+  `obs.c` gives each thumbnail and cursor layout its own view matrix (nw4r `DrawInfo` MultipleViewMtxOnDraw) that
+  scales it about its centre, and scales the clip half-size (scene +0xD4/+0xD8) 2.5 units inside the frame. The
+  rounded mask (`BaseMask0-4`) and frame (`Picture_00-04`) get one scaled child per slot; `Edge0-4` (neighbour-page
+  tint) is emptied.
+- Message board: board scene +0x60 is 4 while a day scrolls; the day-arrows child scene (board vtable + 0x10C4)
+  has +0xF4 / +0xF8 set for next / previous. A new planet slides in on each day scroll.
+- Music: `experiments/streaming/make_bgm.py SMG_title_strm --no-intro` makes the looping Title Theme BRSTM; the
+  builder replaces `mkwii_globe.brstm` and updates the music module header (offset, length, first 32 bytes).
+
+```
+OBS_LAYOUT=editor python -B experiments/smg-wii-theme/build_live.py r4 --profile <profile> --observatory
+OBS_LAYOUT=editor python -B experiments/smg-wii-theme/check_loader.py r4 --strict-gx --mmu --profile <profile>
+python -B experiments/smg-wii-theme/package_smg1.py
+```

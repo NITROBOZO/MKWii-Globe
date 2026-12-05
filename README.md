@@ -4,7 +4,9 @@ A live rotating globe and stereo menu music for Wii and Wii U vWii System Menu 4
 
 [Download the latest release](https://github.com/NITROBOZO/MKWii-Globe/releases/latest) and choose the ZIP for your exact console, region, and System Menu version.
 
-There are three versions. Install one at a time:
+**New: SMG Wii Theme version 1** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/smg-v1)), a separate Super Mario Galaxy theme built on Live Buttons r5.2: the Comet Observatory sky with a live 3D planet on every channel page (74 planets from Super Mario Galaxy 1 and 2, streamed from the theme file), the same planets on the message board days, the 12 channels in a ring around the planet, and the Super Mario Galaxy Title Theme as menu music. Its sources are in `experiments/smg-wii-theme/`, `experiments/comet-observatory/` and `experiments/slot-editor/`.
+
+MKWii Globe has three versions. Install one at a time:
 
 - **Live Buttons r5.2** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r5.2)): MKW Look r4 plus live 3D Super Mario Galaxy models on the menu buttons, a giant spinning Luma behind Wii Settings, and live Luma and Power Star cards in Data Management.
 - **MKW Look r4** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/r4)): recreates Mario Kart Wii's own globe scene live on the GPU, with the animated galaxy, the relief-lit Earth and the blue halo.
@@ -16,6 +18,18 @@ All three versions play the same stereo menu music.
 | --- | --- | --- | --- | --- |
 | Wii | v512 | v513 | v514 | v518 |
 | vWii | v608 | v609 | v610 | |
+
+## SMG Wii Theme version 1
+
+A Super Mario Galaxy theme for the same seven System Menus (16:9), released separately from MKWii Globe:
+
+- **Comet Observatory sky** with a live 3D planet on every channel page. 74 planets from Super Mario Galaxy 1 and 2 are stored in the theme file and streamed in one at a time; a different planet slides in on each page change.
+- **Message board**: each day you scroll to brings a new planet the same way.
+- **Channel ring**: the 12 channels sit in a ring around the planet, scaled down with their original rounded frames.
+- **Music**: the Super Mario Galaxy Title Theme, looping.
+- Everything from Live Buttons r5.2: live 3D models on the menu buttons, the Wii Settings Luma, the Data Management cards and the restyled text.
+
+It uses the same Priiloader patch as Live Buttons r5.2 under the name "SMG Wii Theme v1 vNNN": enable only one MKWii Globe or SMG Wii Theme entry. The ZIP guide has the install, switch and removal steps.
 
 ## Preview
 
@@ -42,7 +56,7 @@ The audio update removes 0.88 seconds of quiet lead-in. Existing r3 users can re
 
 ## Source and build
 
-The native players are in `src/`. The r5 builder, draw modules and checks are in `experiments/live-buttons/`. The regional r3 reader, builder, and Dolphin checks are in `experiments/regional-stream-r3/`. The r4 player is `src/player_look.c`; its scene model is in `experiments/mkw-globe/` and its builder and checks are in `experiments/mkw-look/`. See [BUILD.md](BUILD.md) for private build inputs and commands.
+The native players are in `src/`. The r5 builder, draw modules and checks are in `experiments/live-buttons/`. The regional r3 reader, builder, and Dolphin checks are in `experiments/regional-stream-r3/`. The r4 player is `src/player_look.c`; its scene model is in `experiments/mkw-globe/` and its builder and checks are in `experiments/mkw-look/`. The SMG Wii Theme builder is `experiments/smg-wii-theme/` (the r5 toolchain plus `channel_layout.py`), its planet pool and planet code are in `experiments/comet-observatory/`, the channel ring comes from `experiments/slot-editor/`, and the music loop from `experiments/streaming/make_bgm.py`. See [BUILD.md](BUILD.md) for private build inputs and commands.
 
 ## Known issue in r3.1 and r4
 

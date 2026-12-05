@@ -1,0 +1,44 @@
+{
+ "GXSetChanCtrl": "0x8156e928",
+ "GXSetTevColorS10": "0x8156fefc",
+ "GXSetTevKColor": "0x8156ff60",
+ "GXLoadNrmMtxImm": "0x81570cb0",
+ "GXSetArray": "0x8156cc24",
+ "GXInvalidateVtxCache": "0x8156cc64",
+ "GXDrawDone": "0x8156d2f4",
+ "IOS_Open": "0x8159ba50",
+ "IOS_Close": "0x8159bc30",
+ "IOS_Ioctlv": "0x8159c738",
+ "IOS_IoctlvAsync": "0x8159c654",
+ "DCInvalidateRange": "0x81556848",
+ "OSInitMutex": "0x8155ab10",
+ "OSLockMutex": "0x8155ab48",
+ "OSUnlockMutex": "0x8155ac24",
+ "GXSetTevKColorSel": "0x8156ffbc",
+ "ES_Open": "0x815e708c",
+ "ES_Read": "0x815e7190",
+ "ES_Seek": "0x815e7230",
+ "ES_Close": "0x815e72bc",
+ "SETUP_VTABLE": "0x816887d0",
+ "SETUP_DRAW": "0x8140610c",
+ "SETUP_VTABLE_entries": {
+  "mapped": 15,
+  "equal": 9,
+  "unmapped": 0
+ },
+ "SEL_VTABLE": "0x81688fc8",
+ "SEL_DRAW": "0x814082b0",
+ "SEL_VTABLE_entries": {
+  "mapped": 15,
+  "equal": 6,
+  "unmapped": 3
+ },
+ "scene_ids": {
+  "sel": [
+   19
+  ],
+  "setup": [
+   21
+  ]
+ }
+}

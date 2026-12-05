@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MKWii Globe · Slot Editor</title>
+<style>
+:root{color-scheme:dark;font:14px system-ui;background:#0a101d;color:#e9f1ff;--line:#26354c;--muted:#9bb0c9;--cyan:#62e8ee}
+*{box-sizing:border-box}body{margin:0}header{padding:21px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}h1{font-size:20px;margin:0}header span{color:var(--muted);font-size:12px}main{display:grid;grid-template-columns:minmax(600px,1fr) 280px;gap:22px;padding:24px;max-width:1800px;margin:auto}button,select,input{font:inherit;color:inherit;background:#18253a;border:1px solid #354763;border-radius:7px;padding:8px}button{cursor:pointer}button:hover{border-color:var(--cyan)}button.primary{background:#75ede5;color:#09262a;font-weight:700;border:0}button.active{border-color:var(--cyan);color:var(--cyan)}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:15px}.toolbar label{font-size:12px;color:var(--muted)}.stageWrap{padding:18px;background:#111b2c;border:1px solid var(--line);border-radius:14px}.stage{width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 110%,#28cce4 0,#0a6a99 22%,#072341 65%,#040c23);touch-action:none;user-select:none;outline:none}.stage:focus{box-shadow:0 0 0 2px #62e8ee66}.stars{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#d9f9ff99 .7px,transparent 1.4px),radial-gradient(#ffffff66 1px,transparent 1.8px);background-size:39px 47px,71px 63px;background-position:5px 13px,27px 24px}.grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);background-size:5% 5%;display:none}
+.globe{position:absolute;left:50%;top:49%;width:40%;aspect-ratio:1;border:2px dashed #7df6e9;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 30% 25%,#8df1ec18,#0c304822);pointer-events:none;display:flex;align-items:center;justify-content:center;text-align:center;color:#8effef99;font-size:13px;letter-spacing:2px}.globe:before,.globe:after{content:"";position:absolute;border:1px solid #81e8e927;inset:0;border-radius:50%}.globe:before{left:25%;right:25%}.globe:after{top:25%;bottom:25%}
+.fixed{position:absolute;pointer-events:none;color:#b1eefc99;font-weight:700;font-size:clamp(10px,1.3vw,20px)}.arrow{top:38%;transform:translateY(-50%);font-size:clamp(18px,2.4vw,36px);color:#72e8fb}.left{left:3.3%}.right{right:3.3%}.star{bottom:8%;left:5.7%;font-size:28px;color:#ffdc63}.luma{bottom:8%;right:5.7%;font-size:28px;color:#ffdc63}.clock{bottom:9%;left:50%;transform:translateX(-50%);text-align:center;line-height:1.55}.sd{bottom:8%;left:18.5%;font-size:12px}
+.slot{position:absolute;border:1px solid #cae7ff77;border-radius:8px;background:linear-gradient(145deg,#2c4d6eea,#142a47e6);display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:grab;box-shadow:0 3px 15px #0005;font-size:clamp(9px,1.05vw,16px);min-width:0;overflow:visible}.slot.selected{outline:2px solid #7bfff0;outline-offset:2px;background:linear-gradient(145deg,#32727fef,#1e415eef);z-index:5}.slot.outside{border-color:#ff7388}.slot .n{font-weight:750;font-size:1.3em}.slot .label{font-size:.75em;color:#bed3e9}.resize{position:absolute;width:14px;height:14px;right:-5px;bottom:-5px;border:2px solid #0d2937;background:#8effef;border-radius:3px;cursor:nwse-resize;display:none}.selected .resize{display:block}
+aside{background:#111b2c;border:1px solid var(--line);border-radius:14px;padding:18px;align-self:start}h2{font-size:15px;margin:0 0 16px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fields label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}input[type=number]{width:100%}input[type=range]{width:100%;padding:0;accent-color:var(--cyan)}.check{display:flex;gap:7px;align-items:center;margin:15px 0;font-size:12px;color:var(--muted)}.hint{color:var(--muted);font-size:12px;line-height:1.6;margin-top:16px}.status{display:flex;justify-content:space-between;margin:12px 0;color:var(--muted);font-size:12px}.export{margin-top:20px;display:flex;gap:8px;flex-wrap:wrap}textarea{width:100%;min-height:180px;background:#08121f;color:#bad7eb;border:1px solid var(--line);padding:12px;font:12px monospace;border-radius:8px;margin-top:12px}details{margin-top:16px;color:var(--muted);font-size:12px}.notice{padding:10px 12px;border-radius:7px;background:#172b3b;color:#b6dcf3;font-size:12px;line-height:1.5;margin-top:14px}.presets{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.pill{font-size:11px;padding:5px 8px}input[type=file]{display:none}
+@media(max-width:1000px){main{grid-template-columns:1fr}aside{max-width:none}.fields{grid-template-columns:repeat(4,1fr)}} 
+</style>
+<header><div style="font-size:25px">◉</div><div><h1>MKWii Globe <span> / Slot Editor</span></h1><span>Disponi i 12 canali. Il cerchio indica l’ingombro del globo.</span></div></header>
+<main><section>
+<div class="toolbar"><button id="all">Seleziona tutti</button><button id="none">Deseleziona</button><button id="undo">Annulla</button><button id="redo">Ripeti</button><label><input id="snap" type="checkbox" checked> Griglia 4 px</label><label><input id="shiftAxis" type="checkbox" checked> Maiusc: vincola asse</label><label><input id="showgrid" type="checkbox"> Mostra griglia</label></div>
+<div class="stageWrap"><div id="stage" class="stage" tabindex="0" aria-label="Anteprima interattiva del menu Wii a sedici noni"><div class="stars"></div><div id="grid" class="grid"></div><div id="globe" class="globe">GLOBO<br>riferimento</div><div class="fixed arrow left">◀</div><div class="fixed arrow right">▶</div><div class="fixed star">★</div><div class="fixed luma">★</div><div class="fixed sd">▣ SD</div><div class="fixed clock">12:00<br><small>Menu Wii</small></div></div></div>
+<div class="status"><span id="status"></span><span>Anteprima 16:9 · coordinate del menu 608 × 456</span></div>
+<div class="notice">Trascina un canale per spostarlo. Trascina il quadratino in basso a destra per ridimensionarlo. <b>Maiusc + trascinamento</b> blocca il movimento sull’asse prevalente. <b>Maiusc + clic</b> seleziona più slot; le frecce della tastiera spostano la selezione. Il cerchio è un riferimento dell’ingombro attuale del globo, non un oggetto trascinabile.</div>
+<div class="export"><button class="primary" id="download">Esporta layout JSON</button><button id="copy">Copia JSON</button><button id="import">Importa JSON</button><button id="reset">Ripristina griglia originale</button><input id="file" type="file" accept=".json,application/json"></div>
+<details id="outputPanel"><summary>Visualizza l’output da passarmi</summary><textarea id="output" readonly aria-label="Layout JSON esportato"></textarea></details>
+</section>
+<aside><h2 id="selection">Seleziona uno slot</h2><div class="fields">
+<label>Centro X<input id="x" type="number" step="1"></label><label>Centro Y<input id="y" type="number" step="1"></label>
+<label>Larghezza<input id="w" type="number" min="16" max="304" step="1"></label><label>Altezza<input id="h" type="number" min="12" max="228" step="1"></label></div>
+<label class="check"><input id="lock" type="checkbox" checked> Mantieni proporzioni dello slot</label>
+<label class="hint">Dimensione della selezione <b id="scaleLabel">100%</b><input id="scale" type="range" min="30" max="130" value="100" step="1"></label>
+<button id="sizesAll" style="width:100%;margin-top:12px">Stessa dimensione per tutti</button>
+<h2 style="margin-top:25px">Specchia un lato</h2><div class="presets"><button class="pill" id="mirrorLeft">Sinistra → destra</button><button class="pill" id="mirrorRight">Destra → sinistra</button></div><p class="hint">Copia posizione e dimensione del lato scelto sul lato opposto, specchiando rispetto al centro. Richiede lo stesso numero di slot per lato. Puoi annullare il risultato.</p><h2 style="margin-top:25px">Punti di partenza</h2><div class="presets"><button class="pill" data-preset="stock">Griglia 4 × 3</button><button class="pill" data-preset="sides">Due gruppi laterali</button><button class="pill" data-preset="six">Due colonne da 6</button></div>
+<label class="check"><input id="showglobe" type="checkbox" checked> Mostra cerchio del globo</label>
+<p class="hint">X: −304 a sinistra, +304 a destra.<br>Y: +228 in alto, −228 in basso.<br>Il punto (0, 0) è il centro dello schermo.</p>
+<p class="hint">L’export descrive posizione e dimensione desiderate. Saranno poi applicate al tema, comprese le aree cliccabili. Nessun file del tema o della console viene modificato da questo editor.</p>
+</aside></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), W=608,H=456,storeKey='mkwii-globe-slot-editor-v1';
+let slots=[],selected=new Set([1]),history=[],future=[],drag=null;
+const labels=['Disco','Canale 2','Canale 3','Canale 4','Canale 5','Canale 6','Canale 7','Canale 8','Canale 9','Canale 10','Canale 11','Canale 12'];
+function initial(){return Array.from({length:12},(_,i)=>({id:i+1,x:[-192,-64,64,192][i%4],y:145-Math.floor(i/4)*96,width:128,height:96}));}
+function state(){return JSON.stringify(slots)}
+function remember(){history.push(state());if(history.length>80)history.shift();future=[]}
+function persist(){try{localStorage.setItem(storeKey,state())}catch{}}
+function round(n){return Math.round(n*100)/100}
+function snap(n){return $('snap').checked?Math.round(n/4)*4:round(n)}
+function render(updateFields=true){
+ document.querySelectorAll('.slot').forEach(e=>e.remove());
+ for(const s of slots){
+  const e=document.createElement('div');e.className='slot'+(selected.has(s.id)?' selected':'');
+  if(s.x-s.width/2 < -304 || s.x+s.width/2>304 || s.y-s.height/2 < -228 || s.y+s.height/2>228)e.classList.add('outside');
+  e.dataset.id=s.id;e.style.left=((s.x+304-s.width/2)/W*100)+'%';e.style.top=((228-s.y-s.height/2)/H*100)+'%';
+  e.style.width=(s.width/W*100)+'%';e.style.height=(s.height/H*100)+'%';
+  e.innerHTML='<span class="n">'+String(s.id).padStart(2,'0')+'</span><span class="label">'+labels[s.id-1]+'</span><span class="resize" title="Ridimensiona"></span>';
+  $('stage').append(e);
+ }
+ $('status').textContent=selected.size+' slot selezionati · '+document.querySelectorAll('.outside').length+' fuori dai bordi'+(drag?.axis?' · asse '+(drag.axis==='x'?'orizzontale':'verticale'):'');
+ $('selection').textContent=selected.size===1?'Slot '+[...selected][0]:selected.size+' slot selezionati';
+ if(updateFields){
+  const s=slots.find(s=>selected.has(s.id));
+  for(const [id,key] of [['x','x'],['y','y'],['w','width'],['h','height']]){$(id).disabled=!s;$(id).value=s?round(s[key]):''}
+  if(s){$('scale').value=Math.round(s.width/128*100);$('scaleLabel').textContent=Math.round(s.width/128*100)+'%'}
+ }
+ $('undo').disabled=!history.length;$('redo').disabled=!future.length;
+ $('output').value=JSON.stringify(exportData(),null,2);persist();
+}
+function exportData(){return {schema:'mkwii-globe-slot-layout',version:1,previewAspect:'16:9',coordinateSystem:{width:608,height:456,origin:'screen-center',xPositive:'right',yPositive:'up',channelParentY:-30},globeReference:{centerNormalized:{x:.5,y:.49},diameterFractionOfScreenWidth:.4},slots:slots.map(s=>({...s,channelAnchor:{x:round(s.x),y:round(s.y+30)},scale:{x:round(s.width/128),y:round(s.height/96)}}))};}
+$('stage').addEventListener('pointerdown',ev=>{
+ const el=ev.target.closest('.slot');
+ if(!el){selected.clear();render();return}
+ ev.preventDefault();$('stage').focus();
+ const id=+el.dataset.id,isResize=ev.target.classList.contains('resize');
+ const wasSelected=selected.has(id);
+ if(!wasSelected){if(ev.shiftKey&&!isResize)selected.add(id);else selected=new Set([id])}
+ drag={px:ev.clientX,py:ev.clientY,resize:isResize,base:structuredClone(slots),id,shiftClick:ev.shiftKey&&!isResize,wasSelected,moved:false,axis:null};
+ $('stage').setPointerCapture(ev.pointerId);render();
+});
+$('stage').addEventListener('pointermove',ev=>{
+ if(!drag)return;
+ const pixelX=ev.clientX-drag.px,pixelY=ev.clientY-drag.py;
+ if(!drag.moved){
+  if(Math.hypot(pixelX,pixelY)<3)return;
+  remember();drag.moved=true;
+ }
+ const rect=$('stage').getBoundingClientRect();
+ let dx=pixelX/rect.width*W,dy=-pixelY/rect.height*H;
+ if(!drag.resize&&ev.shiftKey&&$('shiftAxis').checked){
+  if(!drag.axis)drag.axis=Math.abs(pixelX)>=Math.abs(pixelY)?'x':'y';
+  if(drag.axis==='x')dy=0;else dx=0;
+ }else drag.axis=null;
+ const reference=drag.base.find(s=>s.id===drag.id);
+ for(const s of slots){
+  if(!selected.has(s.id))continue;const b=drag.base.find(t=>t.id===s.id);
+  if(drag.resize){
+   let width=Math.max(16,Math.min(304,snap(reference.width+dx)));
+   let height=Math.max(12,Math.min(228,snap(reference.height-dy)));
+   if($('lock').checked){const fx=width/reference.width,fy=height/reference.height;const factor=Math.abs(fx-1)>Math.abs(fy-1)?fx:fy;width=reference.width*factor;height=reference.height*factor}
+   const fx=width/reference.width,fy=height/reference.height;s.width=round(b.width*fx);s.height=round(b.height*fy);
+   s.x=round(b.x+(s.width-b.width)/2);s.y=round(b.y-(s.height-b.height)/2);
+  }else{s.x=drag.axis==='y'?b.x:snap(b.x+dx);s.y=drag.axis==='x'?b.y:snap(b.y+dy)}
+ }render();
+});
+function endDrag(ev){
+ if(drag&&!drag.moved&&drag.shiftClick&&drag.wasSelected&&ev?.type!=='pointercancel')selected.delete(drag.id);
+ drag=null;render();
+}
+$('stage').addEventListener('pointerup',endDrag);$('stage').addEventListener('pointercancel',endDrag);
+$('stage').addEventListener('keydown',ev=>{
+ if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();selected=new Set(slots.map(s=>s.id));render();return}
+ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key)||!selected.size)return;
+ ev.preventDefault();remember();const d=ev.shiftKey?8:1;
+ for(const s of slots)if(selected.has(s.id)){if(ev.key==='ArrowLeft')s.x-=d;if(ev.key==='ArrowRight')s.x+=d;if(ev.key==='ArrowUp')s.y+=d;if(ev.key==='ArrowDown')s.y-=d}render();
+});
+for(const [id,key] of [['x','x'],['y','y'],['w','width'],['h','height']])$(id).addEventListener('change',()=>{
+ const first=slots.find(s=>selected.has(s.id)),value=+$(id).value;if(!first||!Number.isFinite(value))return;
+ remember();
+ const delta=value-first[key],ratio=value/first[key];
+ for(const s of slots)if(selected.has(s.id)){
+  if(key==='x'||key==='y')s[key]=round(s[key]+delta);
+  else{if(value<(key==='width'?16:12)){slots=JSON.parse(history.pop());render();return}s[key]=round(s[key]*ratio);if($('lock').checked)s[key==='width'?'height':'width']=round(s[key==='width'?'height':'width']*ratio)}
+ }render();
+});
+$('scale').addEventListener('pointerdown',()=>remember());
+$('scale').addEventListener('input',()=>{for(const s of slots)if(selected.has(s.id)){s.width=round(128*+$('scale').value/100);s.height=round(96*+$('scale').value/100)}render()});
+$('sizesAll').onclick=()=>{const f=slots.find(s=>selected.has(s.id));if(!f)return;remember();slots.forEach(s=>{s.width=f.width;s.height=f.height});render()};
+$('all').onclick=()=>{selected=new Set(slots.map(s=>s.id));render()};
+$('none').onclick=()=>{selected.clear();render()};
+$('undo').onclick=()=>{if(!history.length)return;future.push(state());slots=JSON.parse(history.pop());render()};
+$('redo').onclick=()=>{if(!future.length)return;history.push(state());slots=JSON.parse(future.pop());render()};
+$('showgrid').onchange=()=>{$('grid').style.display=$('showgrid').checked?'block':'none'};
+$('showglobe').onchange=()=>{$('globe').style.display=$('showglobe').checked?'flex':'none'};
+function centerOnGlobe(){
+ const reference=exportData().globeReference.centerNormalized;
+ const cx=(reference.x-.5)*W,cy=(.5-reference.y)*H;
+ const left=Math.min(...slots.map(s=>s.x-s.width/2)),right=Math.max(...slots.map(s=>s.x+s.width/2));
+ const bottom=Math.min(...slots.map(s=>s.y-s.height/2)),top=Math.max(...slots.map(s=>s.y+s.height/2));
+ const dx=cx-(left+right)/2,dy=cy-(bottom+top)/2;
+ slots.forEach(s=>{s.x=round(s.x+dx);s.y=round(s.y+dy)});
+}
+function preset(name){
+ remember();slots=initial();
+ if(name==='sides')slots.forEach((s,i)=>{const col=i%4;s.x=[-246,-160,160,246][col];s.y=145-Math.floor(i/4)*100;s.width=80;s.height=60});
+ if(name==='six')slots.forEach((s,i)=>{s.x=i%2?-231:231;s.y=174-Math.floor(i/2)*58;s.width=72;s.height=54});
+ centerOnGlobe();selected=new Set([1]);render();
+}
+document.querySelectorAll('[data-preset]').forEach(e=>e.onclick=()=>preset(e.dataset.preset));
+$('reset').onclick=()=>{remember();slots=initial();selected=new Set([1]);render()};
+function mirrorSide(from){
+ const sign=from==='left'?-1:1;
+ const source=slots.filter(s=>s.x*sign>0),target=slots.filter(s=>s.x*sign<0);
+ if(!source.length||source.length!==target.length||source.length+target.length!==12){
+  alert('Per specchiare servono lo stesso numero di slot a sinistra e a destra, senza slot centrati su X = 0.');return false;
+ }
+ // Pair rows from top to bottom and columns from the outside toward the centre.
+ source.sort((a,b)=>b.y-a.y||Math.abs(b.x)-Math.abs(a.x)||a.id-b.id);
+ target.sort((a,b)=>b.y-a.y||Math.abs(b.x)-Math.abs(a.x)||a.id-b.id);
+ remember();
+ source.forEach((s,i)=>Object.assign(target[i],{x:round(-s.x),y:s.y,width:s.width,height:s.height}));
+ selected=new Set(target.map(s=>s.id));render();return true;
+}
+$('mirrorLeft').onclick=()=>mirrorSide('left');
+$('mirrorRight').onclick=()=>mirrorSide('right');
+
+$('download').onclick=()=>{const blob=new Blob([JSON.stringify(exportData(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mkwii-globe-slot-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);$('outputPanel').open=true};
+$('copy').onclick=async()=>{$('outputPanel').open=true;try{await navigator.clipboard.writeText($('output').value);$('copy').textContent='Copiato!';setTimeout(()=>$('copy').textContent='Copia JSON',1800)}catch{$('output').focus();$('output').select();document.execCommand('copy')}};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ try{const data=JSON.parse(await $('file').files[0].text());if(data.schema!=='mkwii-globe-slot-layout'||data.version!==1)throw Error('Formato non riconosciuto');
+ validate(data.slots);remember();slots=data.slots.map(({id,x,y,width,height})=>({id,x,y,width,height}));selected=new Set([1]);render()
+ }catch(e){alert('Impossibile importare il layout: '+e.message)}finally{$('file').value=''}
+};
+function validate(items){if(!Array.isArray(items)||items.length!==12||new Set(items.map(s=>s.id)).size!==12)throw Error('Servono 12 slot distinti');for(const s of items)if(!Number.isInteger(s.id)||s.id<1||s.id>12||!['x','y','width','height'].every(k=>Number.isFinite(s[k]))||s.width<16||s.height<12||s.width>608||s.height>456||Math.abs(s.x)>1000||Math.abs(s.y)>1000)throw Error('Coordinate o dimensioni non valide')}
+slots=initial();try{const saved=JSON.parse(localStorage.getItem(storeKey));validate(saved);slots=saved}catch{}render();
+</script></html>
