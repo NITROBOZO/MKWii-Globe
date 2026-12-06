@@ -126,3 +126,42 @@ The four regular Wii profiles define ChannelSelect page +0xC8, clip half-size +0
 `OBS_THUMBS_IN_DRAW` updates thumbnail/cursor matrices, disc scene layouts, empty-slot frames and corner-background UVs from `board_draw`, after the menu calculates the current frame and before drawing its channels. This also covers rebuilt channel scenes on return from the calendar. Disc scene layouts at +0x84/+0x9C are scaled with the tile, with a 2-unit horizontal adjustment. The Priiloader patch remains byte-identical to SMG v1.
 
 All seven CSMs were rebuilt and checked with `check_loader.py r4 --profile <profile> --mmu`. Matching build/test hashes, Priiloader sections, ZIP contents and SHA256 manifests were verified. The vWii 608/609/610 CSMs reproduce v1 exactly. Automated tests do not establish hardware or interactive transition coverage for every region.
+
+## Expanded carousel preview (99 models)
+
+The local preview adds 25 entries to the 74-planet pool: seven fixed Luma colour states, six file-select character heads, Boo Mario/Luigi, special Luma models, and Starship Mario. `pool_extras.py` lists each archive, idle pose and colour frame explicitly. Character heads select the disc's open-eye texture patterns. New characters hold an idle pose while the carousel rotates them; they fit the existing screen box and stream-slot budget.
+
+Extract the private inputs with `extract_pool_extras.py --smg1 <disc1> --smg2 <disc2> --dolphin-tool <DolphinTool.exe>`. The full Starship Mario model needs 1,901,376 bytes; the chosen `MiniPlayerRocket` model needs 247,616 bytes, within the existing 309,888-byte slots. `MiniHomeCenterGalaxy` is an unrelated wooden planet, not Starship Mario.
+
+`check_pool_contents.py <build-dir>` checks every model name and byte-compares the added blobs in the CSM with the current conversion output. `check_extra_models.py <test-pid> <build-dir> <output-dir>` is a dedicated Dolphin renderer test that swaps only inactive stream slots and saves the real rendered wallpaper for inspection. Use a disposable test instance.
+
+Hungry, Comet and Shop Lumas use the original Big2 visibility preset so alternate
+mouth meshes do not overlap. Hungry and Comet props are attached to the original
+StarPieceL/StarPieceR joints. Comet star centres remain transparent; the original
+game screen-capture refraction is not available in the carousel.
+
+Channel-frame background coordinates are projected from the current pane global
+transform into the fixed menu background. They no longer accumulate a cached
+rest pose and a second page offset. Both Wii and vWii update thumbnail views,
+occupied frames and background coordinates during board_draw, after layout calc.
+
+Batch validation accepts MKWII_DOLPHIN_BASE for a private local NAND template,
+MKWII_DOLPHIN_CPU_CORE (5 selects the cached interpreter), and MKWII_TEST_TIMEOUT
+in seconds. The selected CPU core is recorded in dolphin-mmu.json. The frame UV
+audit checks occupied and neighbouring-page frames against the menu viewport.
+
+Clock digits, colon and AM/PM sprites use an IA4 texture with a two-texel black
+outline and white centres. Clock materials map low intensity to black while
+preserving their alpha and existing animations. Other text/fonts are unchanged.
+
+The date and the transient Wii Menu title keep their native fonts and live text.
+Their TextBox draws receive eight black offset passes, followed by the normal
+foreground. Temporary per-pane draw hooks, colours and matrices are restored
+at the end of the board draw (date) or the frame-end hook (intro title), before
+scene teardown. No extra font atlas is allocated.
+
+Random startup: obs.c chooses from the complete pool on each menu instance and
+preloads that model synchronously using the existing bounded ES chunks and
+reader mutex before the first live frame. Neighbour models retain the normal
+background streaming and warm-up. Failures use the existing bounded backoff.
+The runtime report records the selected index/name and requires ready_frame=1.

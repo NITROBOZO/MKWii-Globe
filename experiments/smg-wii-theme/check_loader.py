@@ -1,5 +1,6 @@
 '''Automated Dolphin boot and stream smoke test using only isolated profiles.'''
 import configparser
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -16,6 +17,8 @@ sys.path[:0] = [str(ROOT/'tools'), str(ROOT/'experiments/gpu-menu')]
 import build_profile as B
 import dolphin_setup as DS
 DS.ROOT = Path(tempfile.gettempdir()) / 'mkwii-globe-dynamicxy-validation'
+if os.environ.get('MKWII_DOLPHIN_BASE'):
+    DS.BASE=Path(os.environ['MKWII_DOLPHIN_BASE'])
 import sim_priiloader as S
 from gpu_check import gstats
 from menu_exec import PROFILES, title_files, decrypt_body, reencrypt
@@ -96,6 +99,16 @@ def run(profile, loop):
             if key.startswith(('Buttons/','D-Pad/','Shake/','IR/')):
                 config.set(section,key,'')
     with input_path.open('w') as stream:config.write(stream)
+    # A user playing another app can press Escape while a batch boot briefly
+    # gains focus. Isolate emulator hotkeys as well as emulated Wii controls.
+    hotkeys=user/'Config/Hotkeys.ini'
+    config=configparser.RawConfigParser();config.optionxform=str;config.read(hotkeys)
+    if not config.has_section('Hotkeys'):config.add_section('Hotkeys')
+    for key in list(config['Hotkeys']):
+        if '/' in key:config.set('Hotkeys',key,'')
+    for key in ('General/Stop','General/Exit','General/Toggle Pause'):
+        config.set('Hotkeys',key,'')
+    with hotkeys.open('w') as stream:config.write(stream)
     if '--strict-gx' in sys.argv:
         gfx=user/'Config/GFX.ini'
         config=configparser.RawConfigParser();config.optionxform=str;config.read(gfx)
@@ -110,13 +123,24 @@ def run(profile, loop):
         with core.open('w') as stream:config.write(stream)
         verify=configparser.RawConfigParser();verify.read(core)
         assert verify.getboolean('Core','MMU')
+    core=user/'Config/Dolphin.ini'
+    config=configparser.RawConfigParser();config.optionxform=str;config.read(core)
+    if os.environ.get('MKWII_DOLPHIN_CPU_CORE'):
+        if not config.has_section('Core'):config.add_section('Core')
+        config.set('Core','CPUCore',os.environ['MKWII_DOLPHIN_CPU_CORE'])
+        with core.open('w') as stream:config.write(stream)
+    if os.environ.get('MKWII_DOLPHIN_AUDIO_BACKEND'):
+        if not config.has_section('DSP'):config.add_section('DSP')
+        config.set('DSP','Backend',os.environ['MKWII_DOLPHIN_AUDIO_BACKEND'])
+        with core.open('w') as stream:config.write(stream)
+    cpu_core=config.getint('Core','CPUCore',fallback=1)
     proc = subprocess.Popen([str(DS.DOLPHIN),'-b','-u',str(user),'-n','0000000100000002'],
                             creationflags=subprocess.CREATE_NO_WINDOW)
-    result = {'profile':profile,'pid':proc.pid,'pass':False,'mmu':('--mmu' in sys.argv),'strict_gx':('--strict-gx' in sys.argv),'user':str(user),'tested_csm_sha256':report['csm_sha256']}
+    result = {'profile':profile,'pid':proc.pid,'pass':False,'mmu':('--mmu' in sys.argv),'cpu_core':cpu_core,'audio_backend_requested':config.get('DSP','Backend',fallback='default'),'strict_gx':('--strict-gx' in sys.argv),'user':str(user),'tested_csm_sha256':report['csm_sha256']}
     try:
         memory = Mem(proc.pid)
         cfg_address = None
-        deadline = time.monotonic()+(240 if loop else 65)
+        deadline = time.monotonic()+float(os.environ.get('MKWII_TEST_TIMEOUT',240 if loop else 65))
         while time.monotonic() < deadline:
             stats = gstats(memory)
             if stats and stats['asset'] and cfg_address is None:
@@ -211,6 +235,35 @@ def run(profile, loop):
 
 
 
+                    if report.get('date_outline'):
+                        live=gstats(memory);asset=live['asset']
+                        tpl_bytes=64+(393216 if memory.u32(asset+24)==4 else 786432)
+                        module=asset+memory.u32(asset+tpl_bytes+40)
+                        code=module+memory.u32(module+8)
+                        symbols={}
+                        for line in subprocess.check_output([B.DKP+'nm','-n',str(build/'draw.elf')],text=True).splitlines():
+                            fields=line.split()
+                            if len(fields)==3:symbols[fields[2]]=int(fields[0],16)
+                        if report.get('random_boot_model'):
+                            boot=struct.unpack('>4I',memory.read(code+symbols['pl_boot_diag'],16))
+                            table=asset+memory.u32(asset+tpl_bytes+56)
+                            slot=asset+memory.u32(table+8+4*boot[2])
+                            name=memory.read(slot+40,24).split(b'\0')[0].decode('ascii')
+                            result['random_boot_model']=dict(index=boot[0],ready=boot[1],slot=boot[2],name=name,ready_frame=boot[3])
+                            result['pass']=result['pass'] and boot[1]==1 and boot[0]<99 and boot[3]==1 and memory.u32(slot)==0x504c4e54
+                        values=struct.unpack('>4I',memory.read(code+symbols['date_outline_stats'],16))
+                        result['date_outline']=dict(scopes=values[0],panes=values[1],draws=values[2],restore_errors=values[3])
+                        result['pass']=result['pass'] and values[1]>0 and values[2]>0 and values[3]==0
+                        if report.get('menu_title_outline'):
+                            title=struct.unpack('>2I',memory.read(code+symbols['menu_title_outline_stats'],8))
+                            result['menu_title_outline']=dict(panes=title[0],draws=title[1])
+                            result['pass']=result['pass'] and title[0]>0 and title[1]>0
+
+                    if '#define OBS_HIDE_EMPTY_FRAMES 1' in (build/'draw_module.c').read_text():
+                        sys.path.insert(0,str(ROOT/'experiments/comet-observatory'))
+                        from audit_frame_uv import audit
+                        result['channel_frame_uv']=audit(memory,gstats(memory)['scene'])
+                        result['pass']=result['pass'] and result['channel_frame_uv']['pass_']
                     break
             if proc.poll() is not None:
                 result['error']=f'Dolphin exited with code {proc.returncode}'

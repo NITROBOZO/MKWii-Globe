@@ -1,0 +1,454 @@
+{
+  "count": 99,
+  "starship_mario": {
+    "entry": "StarshipMario",
+    "archive": "MiniPlayerRocket.arc",
+    "choice": "Full model was 1901376 bytes; miniature is 247616 bytes and fits original 309888-byte slot budget"
+  },
+  "models": [
+    {
+      "name": "TamakoroSliderGalaxy"
+    },
+    {
+      "name": "AbekobeGalaxy"
+    },
+    {
+      "name": "AncientExcavationGalaxy"
+    },
+    {
+      "name": "BigGalaxy"
+    },
+    {
+      "name": "BigTree2Galaxy"
+    },
+    {
+      "name": "BigWaterFallGalaxy"
+    },
+    {
+      "name": "ChallengeGliderGalaxy"
+    },
+    {
+      "name": "ChaosGravityGalaxy"
+    },
+    {
+      "name": "CloudGardenGalaxy"
+    },
+    {
+      "name": "DigMineGalaxy"
+    },
+    {
+      "name": "DimensionBigCastleGalaxy"
+    },
+    {
+      "name": "FlowerHighlandGalaxy"
+    },
+    {
+      "name": "GhostConveyorGalaxy"
+    },
+    {
+      "name": "GoroRockGalaxy"
+    },
+    {
+      "name": "HomeCenterGalaxy"
+    },
+    {
+      "name": "HoneyBeeVillageGalaxy"
+    },
+    {
+      "name": "IslandFleetGalaxy"
+    },
+    {
+      "name": "JungleGliderGalaxy"
+    },
+    {
+      "name": "KachikochiLavaGalaxy"
+    },
+    {
+      "name": "KingOfKingsGalaxy"
+    },
+    {
+      "name": "KoopaCastleGalaxy"
+    },
+    {
+      "name": "KoopaJrCastleGalaxy"
+    },
+    {
+      "name": "LongForCastleGalaxy"
+    },
+    {
+      "name": "MadnessOnimasuGalaxy"
+    },
+    {
+      "name": "MagicGalaxy"
+    },
+    {
+      "name": "MarioOnMarioGalaxy"
+    },
+    {
+      "name": "MemoryRoadGalaxy"
+    },
+    {
+      "name": "MokumokuValleyGalaxy"
+    },
+    {
+      "name": "MysteryCandyGalaxy"
+    },
+    {
+      "name": "OmoteuLandGalaxy"
+    },
+    {
+      "name": "QuicksandGalaxy"
+    },
+    {
+      "name": "RedBlueExGalaxy"
+    },
+    {
+      "name": "SecretAthleticGalaxy"
+    },
+    {
+      "name": "StarCreekGalaxy"
+    },
+    {
+      "name": "SwitchMoveBlockGalaxy"
+    },
+    {
+      "name": "TamakoroPlanetGalaxy"
+    },
+    {
+      "name": "TeresaLabyrinthGalaxy"
+    },
+    {
+      "name": "ThunderFleetGalaxy"
+    },
+    {
+      "name": "TimerSwitchingPlatformGalaxy"
+    },
+    {
+      "name": "TropicalResortGalaxy"
+    },
+    {
+      "name": "TwisterTowerGalaxy"
+    },
+    {
+      "name": "UnderGroundDangeonGalaxy"
+    },
+    {
+      "name": "WanwanFactoryGalaxy"
+    },
+    {
+      "name": "WhiteSnowGalaxy"
+    },
+    {
+      "name": "YosshiHomeGalaxy"
+    },
+    {
+      "name": "BattleShipGalaxy"
+    },
+    {
+      "name": "BreakDownPlanetGalaxy"
+    },
+    {
+      "name": "CannonFleetGalaxy"
+    },
+    {
+      "name": "CosmosGardenGalaxy"
+    },
+    {
+      "name": "CubeBubbleExLv1Galaxy"
+    },
+    {
+      "name": "DarkRoomGalaxy"
+    },
+    {
+      "name": "EggStarGalaxy"
+    },
+    {
+      "name": "FactoryGalaxy"
+    },
+    {
+      "name": "FlipPanelExGalaxy"
+    },
+    {
+      "name": "FloaterOtaKingGalaxy"
+    },
+    {
+      "name": "HatenaGalaxy"
+    },
+    {
+      "name": "HeavenlyBeachGalaxy"
+    },
+    {
+      "name": "HellProminenceGalaxy"
+    },
+    {
+      "name": "HoneyBeeExGalaxy"
+    },
+    {
+      "name": "HoneyBeeKingdomGalaxy"
+    },
+    {
+      "name": "IceVolcanoGalaxy"
+    },
+    {
+      "name": "KoopaGalaxy"
+    },
+    {
+      "name": "KoopaJrShipLv1Galaxy"
+    },
+    {
+      "name": "OceanFloaterLandGalaxy"
+    },
+    {
+      "name": "OceanPhantomCaveGalaxy"
+    },
+    {
+      "name": "OceanRingGalaxy"
+    },
+    {
+      "name": "PhantomGalaxy"
+    },
+    {
+      "name": "ReverseKingdomGalaxy"
+    },
+    {
+      "name": "SandClockGalaxy"
+    },
+    {
+      "name": "SkullSharkGalaxy"
+    },
+    {
+      "name": "StarDustGalaxy"
+    },
+    {
+      "name": "SurfingLv1Galaxy"
+    },
+    {
+      "name": "SurprisedGalaxy"
+    },
+    {
+      "name": "TriLegLv1Galaxy"
+    },
+    {
+      "name": "LumaYellow",
+      "game": "smg2",
+      "archive": "Tico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": 0,
+      "open_eyes": false
+    },
+    {
+      "name": "LumaBlue",
+      "game": "smg2",
+      "archive": "Tico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": 1,
+      "open_eyes": false
+    },
+    {
+      "name": "LumaGreen",
+      "game": "smg2",
+      "archive": "Tico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": 2,
+      "open_eyes": false
+    },
+    {
+      "name": "LumaRed",
+      "game": "smg2",
+      "archive": "Tico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": 3,
+      "open_eyes": false
+    },
+    {
+      "name": "LumaPink",
+      "game": "smg2",
+      "archive": "Tico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": 4,
+      "open_eyes": false
+    },
+    {
+      "name": "LumaPeach",
+      "game": "smg2",
+      "archive": "Tico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": 5,
+      "open_eyes": false
+    },
+    {
+      "name": "LumaOrange",
+      "game": "smg2",
+      "archive": "Tico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": 6,
+      "open_eyes": false
+    },
+    {
+      "name": "MarioHead",
+      "game": "smg2",
+      "archive": "FileSelectDataMario.arc",
+      "idle_pose": null,
+      "colour_frame": null,
+      "open_eyes": true
+    },
+    {
+      "name": "LuigiHead",
+      "game": "smg2",
+      "archive": "FileSelectDataLuigi.arc",
+      "idle_pose": null,
+      "colour_frame": null,
+      "open_eyes": true
+    },
+    {
+      "name": "PeachHead",
+      "game": "smg2",
+      "archive": "FileSelectDataPeach.arc",
+      "idle_pose": null,
+      "colour_frame": null,
+      "open_eyes": true
+    },
+    {
+      "name": "ToadHead",
+      "game": "smg2",
+      "archive": "FileSelectDataKinopio.arc",
+      "idle_pose": null,
+      "colour_frame": null,
+      "open_eyes": true
+    },
+    {
+      "name": "YoshiHead",
+      "game": "smg2",
+      "archive": "FileSelectDataYoshi.arc",
+      "idle_pose": null,
+      "colour_frame": null,
+      "open_eyes": true
+    },
+    {
+      "name": "RosalinaHead",
+      "game": "smg2",
+      "archive": "FileSelectDataRosetta.arc",
+      "idle_pose": null,
+      "colour_frame": null,
+      "open_eyes": true
+    },
+    {
+      "name": "BooMario",
+      "game": "smg1",
+      "archive": "TeresaMario.arc",
+      "idle_pose": "wait.bck",
+      "colour_frame": null,
+      "open_eyes": false
+    },
+    {
+      "name": "BooLuigi",
+      "game": "smg1",
+      "archive": "TeresaLuigi.arc",
+      "idle_pose": "wait.bck",
+      "colour_frame": null,
+      "open_eyes": false
+    },
+    {
+      "name": "BabyLuma",
+      "game": "smg2",
+      "archive": "TicoBaby.arc",
+      "idle_pose": null,
+      "colour_frame": null,
+      "open_eyes": false
+    },
+    {
+      "name": "LargeLuma",
+      "game": "smg2",
+      "archive": "TicoBig.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": null,
+      "open_eyes": false
+    },
+    {
+      "name": "ElderLuma",
+      "game": "smg1",
+      "archive": "TicoJii.arc",
+      "idle_pose": "wait.bck",
+      "colour_frame": null,
+      "open_eyes": false
+    },
+    {
+      "name": "ShopLuma",
+      "game": "smg2",
+      "archive": "TicoShop.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": 0,
+      "open_eyes": false,
+      "visibility_preset": "Big2.bva"
+    },
+    {
+      "name": "CometLuma",
+      "game": "smg1",
+      "archive": "TicoComet.arc",
+      "idle_pose": "wait.bck",
+      "colour_frame": null,
+      "open_eyes": false,
+      "visibility_preset": "big2.bva",
+      "held_props": {
+        "archive": "TicoCometGoodsStar.arc",
+        "joints": [
+          "StarPieceL",
+          "StarPieceR"
+        ],
+        "refraction": "transparent centre; game screen capture unavailable"
+      }
+    },
+    {
+      "name": "HungryLuma",
+      "game": "smg1",
+      "archive": "TicoFat.arc",
+      "idle_pose": "wait.bck",
+      "colour_frame": null,
+      "open_eyes": false,
+      "visibility_preset": "big2.bva",
+      "held_props": {
+        "archive": "TicoFatGoodsStarPiece.arc",
+        "joints": [
+          "StarPieceL",
+          "StarPieceR"
+        ],
+        "colour_frames": [
+          0,
+          100
+        ]
+      }
+    },
+    {
+      "name": "MiniLumaMaster",
+      "game": "smg2",
+      "archive": "MiniTicoMaster.arc",
+      "idle_pose": "MiniTicoMaster.bck",
+      "colour_frame": null,
+      "open_eyes": false
+    },
+    {
+      "name": "SupportLuma",
+      "game": "smg2",
+      "archive": "SupportTico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": null,
+      "open_eyes": false
+    },
+    {
+      "name": "StrayLuma",
+      "game": "smg2",
+      "archive": "StrayTico.arc",
+      "idle_pose": "Wait.bck",
+      "colour_frame": null,
+      "open_eyes": false
+    },
+    {
+      "name": "StarshipMario",
+      "game": "smg2",
+      "archive": "MiniPlayerRocket.arc",
+      "idle_pose": null,
+      "colour_frame": null,
+      "open_eyes": false
+    }
+  ]
+}

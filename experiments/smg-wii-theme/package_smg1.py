@@ -5,7 +5,7 @@ Built with `OBS_LAYOUT=editor build_live.py r4 --profile <p> --observatory` (out
 section (same patch as MKWii Globe Live Buttons r5.x, renamed), README.txt, SHA256SUMS.txt. Every build must match its
 build.json hash and have passed check_loader.py.
 usage: python -B package_smg1.py'''
-import hashlib, json, sys, zipfile
+import hashlib, json, os, sys, zipfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -18,7 +18,8 @@ PROFILES = {  # profile: (version, region, console, menu)
     'vwii-610-eur': (610, 'EUR', 'vWii', '4.3E'), 'wii-512-jpn': (512, 'JPN', 'Wii', '4.3J'),
     'wii-513-usa': (513, 'USA', 'Wii', '4.3U'), 'wii-514-eur': (514, 'EUR', 'Wii', '4.3E'),
     'wii-518-kor': (518, 'KOR', 'Wii', '4.3K')}
-OUT = R / 'dist'
+OUT = Path(os.environ.get('SMG_DIST', R / 'dist'))
+OUT.mkdir(parents=True, exist_ok=True)
 NL = '\r\n'
 NAME = 'SMG Wii Theme v1'
 
@@ -27,7 +28,7 @@ GUIDE = '''SMG Wii Theme - version 1
 
 A Super Mario Galaxy theme for the Wii Menu:
 - the Comet Observatory sky, with a live 3D Super Mario Galaxy planet on every channel page
-  (74 planets from Super Mario Galaxy 1 and 2, a different one slides in on each page change)
+  ({pool_count} models from Super Mario Galaxy 1 and 2, a different one slides in on each page change)
 - the same planets on the message board: each day you scroll to brings a new planet
 - the 12 channels arranged in a ring around the planet, with the original rounded frames
 - menu music: the Super Mario Galaxy Title Theme (looping)
@@ -68,6 +69,12 @@ for profile, (version, region, console, menu) in PROFILES.items():
     assert sha == report['csm_sha256'] and report['csm'].endswith('OBSERVATORY TEST.csm'), (profile, report['csm'])
     check = json.loads((build_dir / 'dolphin-mmu.json').read_text())
     assert check['pass'] and check['tested_csm_sha256'] == sha, (profile, 'Dolphin check missing or stale')
+    pool_check = build_dir / 'pool-contents.json'
+    pool_count = 74
+    if pool_check.is_file():
+        pool = json.loads(pool_check.read_text())
+        assert pool['csm_sha256'] == sha and pool['extra_blobs_match'], (profile, 'Pool audit is stale')
+        pool_count = pool['count']
     ini = (build_dir / 'MKWii Globe - ADD TO hacks_hash.ini.txt').read_bytes()
     old = f'MKWii Globe Live Buttons r5 v{version}'.encode(); new = f'{NAME} v{version}'.encode()
     assert ini.count(old) == 1, profile
@@ -79,7 +86,7 @@ for profile, (version, region, console, menu) in PROFILES.items():
     static = R / 'build' / profile / f'MKWii Globe - STATIC v{version}.csm'
     wii = console == 'Wii'
     csm_name = f'{NAME} v{version}.csm'
-    guide = GUIDE.format(console=console, menu=menu, version=version, csm=csm_name, hack=hack.desc,
+    guide = GUIDE.format(console=console, menu=menu, version=version, csm=csm_name, hack=hack.desc, pool_count=pool_count,
                          static=static.name, sha=sha,
                          wii_block='\n  (message board: a live ? Block on the Create Message button)' if wii else '',
                          font=' with the MARIO font' if region in ('EUR', 'USA') else ' (system font kept for Japanese/Korean)')

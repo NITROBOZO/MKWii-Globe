@@ -105,9 +105,13 @@ def pool_arcs():
     for g in POOL_GAMES:
         for f in sorted((ROOT / 'inputs' / g / 'DATA/files/ObjectData').glob('Mini*Galaxy.arc')):
             if f.stem[4:] not in POOL_EXCLUDE: arcs.setdefault(f.stem[4:], f)
+    from pool_extras import entries
+    for entry in entries(ROOT):
+        assert entry.name not in arcs, entry.name
+        arcs[entry.name] = entry
     if os.environ.get('OBS_POOL_MODELS'):
         arcs = {n: arcs[n] for n in os.environ['OBS_POOL_MODELS'].split(',')}
-    start = arcs.pop(POOL_START)
+    start = arcs.pop(POOL_START) if POOL_START in arcs else arcs.pop(next(iter(arcs)))
     return [start] + list(arcs.values())
 
 
@@ -120,18 +124,43 @@ def planet_blob(arc, addr):
     module can load it into any RAM slot and run it with run_script(slot, ...). Texture objects are initialised by
     the script itself. Header: 'PLNT', 1, size, script off, script bytes, params off, matrix off, triangles, name[32]."""
     import hashlib
-    key = hashlib.sha1(Path(__file__).read_bytes() + Path(arc).read_bytes() + (repr(sorted(addr.items())) + repr(SCREEN_BOX)).encode()).hexdigest()[:16]
-    cache = Path(__file__).parent / 'cache/pool' / f'{Path(arc).stem}-{key}.bin'
+    from pool_extras import Entry
+    extra = arc if isinstance(arc, Entry) else None
+    arc = extra or Path(arc)
+    import pool_attachments
+    dependencies = (b''.join(a.archive.read_bytes() for a in extra.attachments) if extra else b'')
+    key = hashlib.sha1(Path(__file__).read_bytes() + Path(pool_attachments.__file__).read_bytes() + arc.read_bytes() + dependencies + (repr(sorted(addr.items())) + repr(SCREEN_BOX) + repr(extra)).encode()).hexdigest()[:16]
+    cache = Path(__file__).parent / 'cache/pool' / f'{arc.stem}-{key}.bin'
     if cache.exists():
         return cache.read_bytes()
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'experiments' / 'smg-wii-theme')); import extra_models as X
+    sys.path.insert(0, str(ROOT / 'experiments/smg-wii-theme')); import extra_models as X
     import j3danim as JA
-    files = X.unpack(Path(arc).read_bytes())
-    m = j3d.J3D(next(v for k, v in files.items() if k.lower().endswith('.bdl')))
+    files = X.unpack(arc.read_bytes())
+    raw = next(v for k, v in files.items() if k.lower().endswith(('.bdl', '.bmd')))
+    if extra and extra.bck:
+        pose = next(v for k, v in files.items() if k.lower() == extra.bck.lower())
+        raw = X.posed(raw, pose)     # stable idle pose; carousel rotation provides movement
+    m = j3d.J3D(raw)
     world, parent = j3d.joints(m); dms = j3d.draw_matrices(m, world); vtab = j3d.shape_vertex_matrices(m)
     s2m = dict(j3d.hierarchy(m)); jmats = j3d.materials(m)
     parts = {}; meta = {}                          # material -> corners (pos, nrm, clr, uv) / (shape, draw matrix)
+    visible_shapes = None
+    if extra and extra.bva:
+        # These are constant BVA presets, not just animated tracks. Hungry,
+        # comet and shop Lumas store alternate bodies and mouth poses together.
+        visibility = next(v for k, v in files.items() if k.lower() == extra.bva.lower())
+        o = 0x20
+        assert visibility[o:o+4] == b'VAF1'
+        count = struct.unpack_from('>H', visibility, o+12)[0]
+        tracks, values = struct.unpack_from('>2I', visibility, o+16)
+        assert count == len(m.shapes), (extra.name, count, len(m.shapes))
+        visible_shapes = set()
+        for si in range(count):
+            samples, first = struct.unpack_from('>2H', visibility, o+tracks+4*si)
+            if samples and visibility[o+values+first]: visible_shapes.add(si)
+        assert visible_shapes, extra.name
     for si, shape in enumerate(m.shapes):
+        if visible_shapes is not None and si not in visible_shapes: continue
         lst = parts.setdefault(s2m[si], []); mlst = meta.setdefault(s2m[si], [])
         for tri in shape['tris']:
             for v in tri:
@@ -142,11 +171,48 @@ def planet_blob(arc, addr):
                 c0 = m.arrays['clr0'][v['clr0']] if 'clr0' in m.arrays and 'clr0' in v else np.ones(4)      # no colours: white
                 t0 = m.arrays['tex0'][v['tex0']] if 'tex0' in m.arrays and 'tex0' in v else np.zeros(2)
                 lst.append((p_, n, c0, t0)); mlst.append((si, dm))
-    anim = lambda ext: next((v for k, v in files.items() if k.lower().endswith(ext)), None)
+    pool_attachments.append(extra, m, world, jmats, parts, meta, X.unpack, j3d, JA, X.posed)
+    def anim(ext):
+        if extra:
+            selected = extra.brk if ext == '.brk' else None
+            if selected is None: return None
+            return next(v for k, v in files.items() if k.lower() == selected.lower())
+        return next((v for k, v in files.items() if k.lower().endswith(ext)), None)
     BCK, BTK, BRK, BVA = (anim(x) for x in ('.bck', '.btk', '.brk', '.bva'))
     BCK = JA.bck(BCK) if BCK else None; BTK = JA.btk(BTK) if BTK else None
     BRK = JA.brk(BRK) if BRK else None; BVA = JA.bva(BVA) if BVA else None
     mname = {mt['name']: i for i, mt in enumerate(jmats)}
+    if extra and extra.open_eyes:
+        # File-select models default to their closed-eye TEX1 image. Apply the
+        # disc's steady Wait/Normal texture pattern rather than guessing an index.
+        patterns = {k.lower(): v for k, v in files.items() if k.lower().endswith('.btp')}
+        key = next((k for k in ('wait.btp', 'normal.btp', 'open.btp') if k in patterns), None)
+        if key is None: raise ValueError(f'No open-eye texture pattern for {extra.name}')
+        data = patterns[key]; o = 0x20
+        assert data[o:o+4] == b'TPT1'
+        count = struct.unpack_from('>H', data, o+12)[0]
+        tracks, values, remap, strings = struct.unpack_from('>4I', data, o+16)
+        names_ = JA.names(data, o+strings)
+        for i in range(count):
+            n, first, texmap = struct.unpack_from('>HHB', data, o+tracks+8*i)
+            if not n: continue
+            # Open starts closed, reaches fully open in the middle, then closes.
+            frame = n//2 if key == 'open.btp' else 0
+            texture = struct.unpack_from('>H', data, o+values+2*(first+frame))[0]
+            mi = mname.get(names_[i])
+            if mi is not None and texmap < len(jmats[mi]['tex']):
+                assert texture < len(m.textures)
+                jmats[mi]['tex'][texmap] = texture
+
+    if extra and BRK and extra.colour_frame is not None:
+        for kind, field in (('reg', 'tevcolor'), ('konst', 'kcolor')):
+            for nm, cid, func in BRK[kind]:
+                mi = mname.get(nm)
+                if mi is None or cid >= len(jmats[mi][field]): continue
+                base = jmats[mi][field][cid]; values = func(extra.colour_frame)
+                jmats[mi][field][cid] = tuple(int(round(values[j])) if values[j] is not None else base[j] for j in range(4))
+        BRK = None                 # a separate stable-colour entry, never a cycling Luma
+
     b = Blob(64); texs = {}; anims = []             # anims: (dst, src, words, samples, total, kind)
     for i, t in enumerate(m.textures):
         bpp = {0: 4, 1: 8, 2: 8, 3: 16, 4: 16, 5: 16, 6: 32, 14: 4}[t['fmt']]
@@ -182,7 +248,7 @@ def planet_blob(arc, addr):
             if len(P):
                 H = np.c_[P, np.ones(len(P))]
                 far_ = max(far_, max(np.linalg.norm((H @ X.T)[:, :3] - centre, axis=1).max() for X in D))
-        ANIM_REPORT[Path(arc).stem] = round(far_ / radius, 2) if moving else None
+        ANIM_REPORT[arc.stem] = round(far_ / radius, 2) if moving else None
         if moving and far_ > radius: radius = far_
     # ---- texture SRT animation (BTK): (material, texmtx) -> per-frame 2x4 matrix ----
     tex_anim = {}
@@ -301,7 +367,7 @@ def planet_blob(arc, addr):
     if ux.min() < 0: S = min(S, (x0_ - X0) / ux.min())
     if uy.max() > 0: S = min(S, (y1_ - Y0) / uy.max())
     if uy.min() < 0: S = min(S, (y0_ - Y0) / uy.min())
-    FIT_REPORT[Path(arc).stem] = dict(box=[round(X0 + S0 * ux.min()), round(Y0 + S0 * uy.min()), round(X0 + S0 * ux.max()),
+    FIT_REPORT[arc.stem] = dict(box=[round(X0 + S0 * ux.min()), round(Y0 + S0 * uy.min()), round(X0 + S0 * ux.max()),
                                            round(Y0 + S0 * uy.max())], shrink=round(S / S0, 2))
     par = b.add('par', f32s([X0, Y0, S, 0.45 / radius, sp, cp, 0.75]), 4)
     gm = {-1: mtx}
@@ -404,7 +470,7 @@ def planet_blob(arc, addr):
     at_ = b.add('anims', b''.join(struct.pack('>8I', *a_, 0, 0) for a_ in anims) or bytes(4), 4)
     b.body += bytes(-(64 + len(b.body)) % 32)
     size = 64 + len(b.body)
-    name = Path(arc).stem[4:].encode()[:23]
+    name = arc.stem[4:].encode()[:23]
     hdr = struct.pack('>4s9I', b'PLNT', 1, size, so, len(sc), par, mtx, sum(len(l) for l in parts.values()) // 3,
                       at_, len(anims)) + name.ljust(24, b'\0')
     out = hdr + bytes(b.body); assert len(out) == size and size % 32 == 0

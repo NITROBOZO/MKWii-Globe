@@ -4,7 +4,7 @@ sys.dont_write_bytecode=True
 R=Path(__file__).resolve().parents[2]; D=Path(__file__).parent
 sys.path[:0]=[str(R/'tools'),str(Path(__file__).resolve().parents[2] / 'helpers')]
 import build_profile as B,sim_priiloader as S
-import button_assets,setup_assets,datamgmt_assets,mariofont,textstyle
+import button_assets,setup_assets,datamgmt_assets,mariofont,textstyle,clock_outline
 from u8 import u8_rebuild,u8_list
 from converter import files,unpack
 from ash import ash_compress
@@ -97,13 +97,27 @@ def build(variant):
         source=source.replace('static void render_globe(void)','#define BOARD_DAYS_VTABLE %#xu   /* calendar arrows scene (first board child), read in Dolphin per profile */\n'%{'vwii-610-eur':0x8164f248,'vwii-609-usa':0x8164ef48,'vwii-608-jpn':0x8167f868,'wii-514-eur':0x8164c4f0,'wii-513-usa':0x8164c230,'wii-512-jpn':0x8167cb10,'wii-518-kor':0x816210f8}[profile]+'static void render_globe(void)',1)
         source=source.replace('u32 board = (u32)scene; ++board_stats.calls;','u32 board = (u32)scene; obs_board = board; ++board_stats.calls;',1);assert 'obs_board = board;' in source   # calendar planets (obs.c)
         # regular Wii 4.3 ChannelSelect layout (obs.c: page +0xC8, thumb half-size +0xD0, scroll states 1 lower; measured v514)
-        if WII:source=source.replace('static void render_globe(void)','#define OFF_CHANNEL_PAGE 0xC8\n#define OFF_CHANNEL_THUMB 0xD0\n#define CHANNEL_STATE_BIAS 1\n#define OFF_SCENE_DISK_EXTRA {0x84, 0x9C}\n#define OBS_THUMB_PREDICT 1\n#define OBS_HIDE_EMPTY_FRAMES 1\n#define BOARD_DAYS_NEXT 0xFC\n#define BOARD_DAYS_PREV 0x100\n#define OBS_THUMBS_IN_DRAW 1\nstatic void render_globe(void)',1)
-        # Wii: thumbnails / slot frames are set in board_draw (draw phase, after the menu's calc of that frame) instead of
+        if WII:source=source.replace('static void render_globe(void)','#define OFF_CHANNEL_PAGE 0xC8\n#define OFF_CHANNEL_THUMB 0xD0\n#define CHANNEL_STATE_BIAS 1\n#define OFF_SCENE_DISK_EXTRA {0x84, 0x9C}\n#define BOARD_DAYS_NEXT 0xFC\n#define BOARD_DAYS_PREV 0x100\nstatic void render_globe(void)',1)
+        # Thumbnails / slot frames are set in board_draw on Wii and vWii (draw phase, after the menu's calc of that frame) instead of
         # after the frame copy, which was one frame early for everything the menu moves or creates (owner reports, v514)
-        if WII and (LAYOUT=='sides' or _ED):
+        if LAYOUT=='sides' or _ED:
+            source=source.replace('static void render_globe(void)', '#define OBS_THUMB_PREDICT 1\n#define OBS_HIDE_EMPTY_FRAMES 1\n#define OBS_THUMBS_IN_DRAW 1\nstatic void render_globe(void)',1)
             source=source.replace('stats.scene = channel; board_stats.child = channel;','stats.scene = channel; board_stats.child = channel; if (channel) obs_thumbs(channel);',1);assert 'if (channel) obs_thumbs(channel);' in source
         if LAYOUT=='sides' or _ED:source=source.replace('static void render_globe(void)','#define OBS_THUMB_SCALE %gf\n'%channel_layout.THUMB+'static void render_globe(void)',1)
-        source=source.replace('static void render_globe(void)',(R/'experiments/comet-observatory/obs.c').read_text()+'static void render_globe(void)',1)
+        from ppcmatch import Image as _ClockImage
+        instruction=_ClockImage(profile).u32(int(old['hooks']['clock_loop'],16)-16)
+        assert instruction & 0xFFFF0000 == 0x387F0000, 'clock object instruction differs'
+        clock_layout_offset=(instruction & 0xFFFF)+0x2C
+        text_outline='#define OFF_MENU_TITLE_LAYOUT %du\n'%clock_layout_offset+(R/'experiments/comet-observatory/date_outline.c').read_text()
+        source=source.replace('static void render_globe(void)',text_outline+(R/'experiments/comet-observatory/obs.c').read_text()+'static void render_globe(void)',1)
+        start=source.index('void board_draw(void *scene) {')
+        board_source=source[start:]
+        board_source=board_source.replace('u32 board = (u32)scene;', 'u32 board = (u32)scene; struct date_outline_scope date_scope; date_scope.n=0; if (readable(board,OFF_BOARD_LAYOUT+4)) date_outline_begin(*(u32 *)(board+OFF_BOARD_LAYOUT),&date_scope);',1)
+        board_source=board_source.replace('                return;', '                date_outline_end(&date_scope); return;')
+        board_source=board_source.replace('((void (*)(void *))FN_BOARD_DRAW)(scene);','((void (*)(void *))FN_BOARD_DRAW)(scene); date_outline_end(&date_scope);')
+        source=source[:start]+board_source
+        source=source.replace('stats.scene = channel; board_stats.child = channel;', 'stats.scene = channel; board_stats.child = channel; if (channel) menu_title_outline_begin(channel);',1)
+        source=source.replace('void copydisp_hook(void *xfb, u32 clear) {','void copydisp_hook(void *xfb, u32 clear) { menu_title_outline_end();',1)
         anchor='    if (!run_script((u8 *)cur_asset, SCRIPT((u8 *)cur_asset, 1)))'
         assert source.count(anchor)==1
         source=source.replace(anchor,'    obs_update((u8 *)cur_asset, ((f32)(stats.turns & 1u) + p) * 0.5f);   /* 30 s per turn */\n'+anchor)
@@ -131,7 +145,7 @@ def build(variant):
         if m:section=m[1]
         elif 'R_PPC_' in line and section in ('.text','.rodata','.data'):
             off,typ,*target=line.split()
-            assert typ in ('R_PPC_ADDR32','R_PPC_REL24','R_PPC_REL32','R_PPC_PLTREL24'),(typ,section)
+            assert typ in ('R_PPC_ADDR32','R_PPC_REL24','R_PPC_REL32','R_PPC_PLTREL24','R_PPC_LOCAL24PC'),(typ,section)
             if typ=='R_PPC_ADDR32':rel.append(sections[section][0]+int(off,16))
     codeoff=(64+len(rel)*4+31)&~31
     size=codeoff+len(raw)
@@ -330,13 +344,16 @@ def build(variant):
         except Exception:continue
         changes={}
         for k,d in entries.items():
+            outlined=clock_outline.apply(k,d)
+            if outlined!=d:changes[k]=outlined
+        for k,d in entries.items():
             if k.split('/')[-1] in datamgmt_assets.BANNERS and ('setupSel' in akey):
                 changes[k]=datamgmt_assets.banner_clear(d);text_stats['banners']+=1
         bright=textstyle.PILL_TEXTURES
         for k,d in entries.items():
             name=k.split('/')[-1]
             if k.endswith('.brlyt'):
-                new,st=textstyle.restyle(d,bright,TITLE_TEXTS if 'setupSel' in akey else frozenset(),fonts=LATIN and not name.startswith('th_HomeBtn_'),paper=name.startswith(textstyle.PAPER_LAYOUTS) or 'sofkeybd' in akey)   # keyboard: white keys
+                new,st=textstyle.restyle(changes.get(k,d),bright,TITLE_TEXTS if 'setupSel' in akey else frozenset(),fonts=LATIN and not name.startswith('th_HomeBtn_'),paper=name.startswith(textstyle.PAPER_LAYOUTS) or 'sofkeybd' in akey)   # keyboard: white keys
                 if LAYOUT and akey.endswith('/chanSel.ash') and name=='my_IplTop_a.brlyt':new=channel_layout.apply(new,LAYOUT)   # TEST: slot layout
                 if new!=d:changes[k]=new
                 for x in ('fonts','texts','materials','dark','hidden'):text_stats[x]+=st.get(x,0)
@@ -351,7 +368,7 @@ def build(variant):
     # Stock channel layout: chanSel may only differ by the text restyle (font/colour), never geometry.
     _new=files(unpack(next(v for k,v in files(result).items() if k.endswith('/chanSel.ash'))))
     _old=files(unpack(next(v for k,v in files(csm).items() if k.endswith('/chanSel.ash'))))
-    assert _new.keys()==_old.keys() and all(LAYOUT and k.endswith('my_IplTop_a.brlyt') or _new[k]==(textstyle.restyle(v,textstyle.PILL_TEXTURES,fonts=LATIN)[0] if k.endswith('.brlyt') else v) for k,v in _old.items())
+    assert _new.keys()==_old.keys() and all(LAYOUT and k.endswith('my_IplTop_a.brlyt') or _new[k]==clock_outline.apply(k,textstyle.restyle(v,textstyle.PILL_TEXTURES,fonts=LATIN)[0] if k.endswith('.brlyt') else v) for k,v in _old.items())
     if BGM:   # menu music: replace the stream file; the music module finds it by offset, length and first 32 bytes
         _bgm=Path(BGM).read_bytes();assert _bgm[:4]==b'RSTM' and len(_bgm)%32==0
         _key=next(k for k in files(result) if k.split('/')[-1]=='mkwii_globe.brstm')
@@ -427,7 +444,7 @@ def build(variant):
     ini=('\r\n'.join(lines)+'\r\n').encode();(out/'MKWii Globe - ADD TO hacks_hash.ini.txt').write_bytes(ini)
     applied,offsets=S.apply(S.load_hacks(ini),buf,VER,{namehack})
     assert len(applied)==len(hooks) and all(o is not None for _,o,_ in applied)
-    report=dict(old,csm=name,csm_bytes=len(result),stream_offset=streamoff,csm_sha256=hashlib.sha256(result).hexdigest(),payload_bytes=len(payload),drawing_module_bytes=len(module),drawing_module_offset=moduleoff,board_asset_bytes=len(asset),relocations=len(rel),prototype='setup-luma-background-unverified-hardware',setup_asset_bytes=len(sasset),setup_heap=hex(setup_heap),setup_module_bytes=len(setup_module),setup_relocations=setup_rel,setup_data=setup_info,channel_layout=layout_spec,button_triangles=triangle_counts,button_data_bytes=len(button_data))
+    report=dict(old,csm=name,csm_bytes=len(result),stream_offset=streamoff,csm_sha256=hashlib.sha256(result).hexdigest(),payload_bytes=len(payload),drawing_module_bytes=len(module),drawing_module_offset=moduleoff,board_asset_bytes=len(asset),relocations=len(rel),prototype='setup-luma-background-unverified-hardware',setup_asset_bytes=len(sasset),setup_heap=hex(setup_heap),setup_module_bytes=len(setup_module),setup_relocations=setup_rel,setup_data=setup_info,channel_layout=layout_spec,clock_outline=dict(radius_texels=clock_outline.RADIUS,texture_format='IA4'),date_outline=(dict(radius_menu_units=1.5,black_passes=8) if OBS else None),menu_title_outline=OBS,random_boot_model=OBS,button_triangles=triangle_counts,button_data_bytes=len(button_data))
     (out/'build.json').write_text(json.dumps(report,indent=2))
     print(variant,'payload',len(payload),'module',len(module),'relocations',len(rel),'asset',len(asset),flush=True)
 _args=[a for i,a in enumerate(sys.argv[1:],1) if not a.startswith('--') and sys.argv[i-1]!='--profile']

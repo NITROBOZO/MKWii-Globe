@@ -68,8 +68,8 @@ static u32 obs_random(u32 n, u32 avoid) {                               /* xorsh
  * (build_obs.build_pool), and are streamed into 3 RAM slots: on screen, next to the right, next to the left.
  * Hardware rules (from the menu's own nand::File::readBlock_ and our music reader, both proven on the console):
  * only the menu's ES wrappers (its single /dev/es handle), absolute seeks, synchronous, small reads; the content is
- * opened and closed around every read, so nothing stays open when the board is freed. No reads during a page scroll
- * or the first 2 s. Read-only: nothing is ever written to the NAND. */
+ * opened and closed around every read, so nothing stays open when the board is freed. The first model is preloaded before its first draw; subsequent reads wait for
+ * the startup warm-up and do not run during a page scroll. Read-only: nothing is ever written to the NAND. */
 GXF(ES_Open, int, (u32));
 GXF(ES_Read, int, (int, void *, u32));
 GXF(ES_Seek, int, (int, int, u32));
@@ -90,6 +90,8 @@ static volatile u32 pl_diag[4];                       /* last step, last result,
  * while when the menu is busy with the NAND. HARDWARE DIAGNOSTIC: while the last read failed, the planet on screen is
  * drawn smaller: 40% = open failed, 60% = seek failed, 80% = read failed/short, 50% = wrong data. */
 static u32 pl_err, pl_wait;
+static u32 pl_boot_pending;
+static volatile u32 pl_boot_diag[4]; /* selected entry, ready, slot, ready frame */
 static void pl_fail(u32 why) {
     pl_err = why; ++pl_fails;
     u32 f = pl_fails < 5 ? pl_fails : 5; pl_wait = pl_frames + (15u << f);    /* 0.5 s .. 8 s */
@@ -220,8 +222,33 @@ static void pl_models(u8 *a, const u32 *tab, f32 turn, int dir, u32 pg) {
         pl_shown(pl_planet[0]);
         pl_n = tab[3 + PL_SLOTS]; pl_base = tab[4 + PL_SLOTS]; pl_chunk = tab[5 + PL_SLOTS]; pl_idx = tab + 6 + PL_SLOTS;
         pl_state = (pl_n >= 4 && pl_chunk >= 32 && !(pl_chunk & 31) && !(pl_base & 31)) ? 1 : 2;  /* count 0: no ES calls */
+        if (pl_state == 1) {
+            /* Choose once per new menu instance. The embedded fallback is never
+               shown while the random first model is loaded before its first draw. */
+            u32 first=obs_random(pl_n,PL_NONE), size=pl_idx[2*first+1];
+            if (size<=bytes && !(size&31) && !(pl_idx[2*first]&31)) {
+                pl_planet[0]=first;pl_ok[0]=0;pl_io_slot=0;
+                pl_io_off=pl_idx[2*first];pl_io_size=size;pl_io_done=0;
+                pl_hist[0]=first;pl_boot_pending=1;
+                pl_boot_diag[0]=first;pl_boot_diag[1]=0;pl_boot_diag[2]=0;
+            }
+        }
     }
-    if (pl_io_slot >= 0 && pl_state == 1 && !dir && pl_frames > 300) pl_step(slot);   /* not in the first 5 s */
+    if (pl_boot_pending) {
+        dir=0;
+        /* Startup-only preload: complete the selected model before the first
+           live background copy. Keep the existing chunk sizes, ES mutex and
+           absolute seeks. Stop on failure/backoff; do not spin on an IOS error. */
+        for (u32 reads=0; pl_io_slot>=0 && reads<bytes/2048+PL_CONTENT_MAX+2; ++reads) {
+            if (pl_frames<pl_wait) break;
+            pl_step(slot);
+            if (pl_err) break;
+        }
+    } else if (pl_io_slot >= 0 && pl_state == 1 && !dir && pl_frames > 300) pl_step(slot); /* later models stream after warm-up */
+    if (pl_boot_pending) {
+        if (!pl_ok[pl_cur]) { obs_from=0xffffffffu; return; }
+        pl_boot_pending=0;pl_boot_diag[1]=1;pl_boot_diag[2]=pl_cur;pl_boot_diag[3]=pl_frames;
+    }
     if (pl_state != 1) dir = 0;                       /* no pool: the start planet just stays */
     if (!dir) {
         if (obs_from != 0xffffffffu && pl_state == 1) {   /* a scroll finished: rotate the slots */
@@ -318,30 +345,24 @@ static void obs_predict(u32 obj, f32 *px, f32 *py) {
    obs_grid_move gives the global move of the grid in the frame about to be drawn (pane value -> c on the curve ->
    next point), and 0 if the grid is not on one of these curves (then obs_predict's guess is used). */
 static f32 obs_smooth(f32 x) { return x * x * (3.0f - 2.0f * x); }
-/* Slot frames (Picture_0k_NN, channel_layout.slot_frames): texture coordinate set 1 maps the page background so that the
-   frame's corners match the screen while the grid is at rest. While the grid moves, set 1 is moved with it here: original
-   coordinates (kept per pane, checked by name) + the frame's offset from its rest place, so the copied background stays
-   where the screen's is. Picture: +0xE5 coordinate set count, +0xE8 sets (8 f32 each: TL, TR, BL, BR). dx/dy: offset of
-   the frame from its rest place in the coming frame, global units. */
-static struct { u32 p, n0, n1; f32 uv[8]; } obs_fuv[64];
-static u32 obs_fuv_next;
-static void obs_frame_uv(u32 fr, f32 w, f32 h, f32 dx, f32 dy) {
-    if (!readable(fr, 0xEC) || *(u8 *)(fr + 0xE5) < 2) return;
+/* The frame corners sample the board background at their actual screen positions.
+   Reconstructing UVs from a cached rest pose plus page offsets applies an offset
+   twice to neighbouring/reassigned pages and can retain an offset across scene
+   recreation. The current global matrix already includes page and calendar motion.
+   RootPane spans the 608 x 456 menu coordinate system (including aspect scaling). */
+static void obs_frame_uv(u32 fr, f32 w, f32 h, u32 root) {
+    if (!readable(fr, 0xEC) || !readable(root, 0xB4) || *(u8 *)(fr + 0xE5) < 2) return;
     u32 tc = *(u32 *)(fr + 0xE8);
-    if (!tc || !readable(tc, 64)) return;
+    if (!tc || !readable(tc, 64) || w <= 0 || h <= 0) return;
+    const f32 *M = (const f32 *)(fr + 0x84), *R = (const f32 *)(root + 0x84);
+    f32 sx = 608.0f * R[0], sy = 456.0f * R[5];
+    if (sx == 0 || sy == 0) return;
     f32 *uv = (f32 *)(tc + 32);
-    u32 n0 = *(u32 *)(fr + 0xB4 + 8), n1 = *(u32 *)(fr + 0xB4 + 12), j;
-    for (j = 0; j < 64 && obs_fuv[j].p != fr; ++j) ;
-    if (j == 64 || obs_fuv[j].n0 != n0 || obs_fuv[j].n1 != n1) {   /* new pane (or a recreated layout): its own values */
-        if (j == 64) { j = obs_fuv_next; obs_fuv_next = (obs_fuv_next + 1) & 63; }
-        obs_fuv[j].p = fr; obs_fuv[j].n0 = n0; obs_fuv[j].n1 = n1;
-        for (u32 k = 0; k < 8; ++k) obs_fuv[j].uv[k] = uv[k];
+    for (u32 k = 0; k < 4; ++k) {
+        f32 x = (k & 1 ? 0.5f : -0.5f) * w, y = (k & 2 ? -0.5f : 0.5f) * h;
+        uv[2*k] = 0.5f + (M[0]*x + M[1]*y + M[3] - R[3]) / sx;
+        uv[2*k+1] = 0.5f - (M[4]*x + M[5]*y + M[7] - R[7]) / sy;
     }
-    const f32 *u0 = obs_fuv[j].uv;
-    f32 gsx = *(f32 *)(fr + 0x84), gsy = *(f32 *)(fr + 0x84 + 20);
-    if (w <= 0 || h <= 0 || gsx == 0 || gsy == 0) return;
-    f32 du = (u0[2] - u0[0]) / (w * gsx) * dx, dv = -(u0[5] - u0[1]) / (h * gsy) * dy;
-    for (u32 k = 0; k < 8; k += 2) { uv[k] = u0[k] + du; uv[k + 1] = u0[k + 1] + dv; }
 }
 static u32 obs_child(u32 p, char c3, char c4) {                /* child "N_Ch" + c4 (0 = "N_Ch", 'A' = "N_ChAll") */
     if (!p || !readable(p, 0xC4)) return 0;
@@ -503,10 +524,7 @@ static void obs_thumbs(u32 scene) {
                     }
                     if (empty) { sz[0] = 0; sz[1] = 0; }
                     else if (fw && !sz[0]) { sz[0] = fw; sz[1] = fh; }
-#ifdef OBS_THUMB_PREDICT
-                    /* rest place: N_ChAll.x + the page's x (Picture_0k) = 0 and N_Ch at its height */
-                    if (!empty) obs_frame_uv(fr, fw, fh, (gpv + *(f32 *)(fp + 0x2C)) * *(f32 *)(lroot + 0x84), gpo * *(f32 *)(lroot + 0x84 + 20));
-#endif
+                    if (!empty) obs_frame_uv(fr, fw, fh, lroot);
                 }
             }
         }

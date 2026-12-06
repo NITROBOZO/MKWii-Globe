@@ -4,7 +4,7 @@ A live rotating globe and stereo menu music for Wii and Wii U vWii System Menu 4
 
 [Download the latest release](https://github.com/NITROBOZO/MKWii-Globe/releases/latest) and choose the ZIP for your exact console, region, and System Menu version.
 
-**SMG Wii Theme v1.1 (Wii fixes)** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/smg-v1.1)), a separate Super Mario Galaxy theme built on Live Buttons r5.2: the Comet Observatory sky with a live 3D planet on every channel page (74 planets from Super Mario Galaxy 1 and 2, streamed from the theme file), the same planets on the message board days, the 12 channels in a ring around the planet, and the Super Mario Galaxy Title Theme as menu music. Its sources are in `experiments/smg-wii-theme/`, `experiments/comet-observatory/` and `experiments/slot-editor/`.
+**SMG Wii Theme v1.2** ([release](https://github.com/NITROBOZO/MKWii-Globe/releases/tag/smg-v1.2)): the Comet Observatory sky, 99 live 3D models from Super Mario Galaxy 1 and 2, a random model ready at startup, and the Super Mario Galaxy Title Theme as menu music. Includes expanded Lumas and character heads, corrected channel backgrounds during transitions, and black outlines around the clock, date and introductory Wii Menu title. Sources: `experiments/smg-wii-theme/`, `experiments/comet-observatory/` and `experiments/slot-editor/`.
 
 MKWii Globe has three versions. Install one at a time:
 
@@ -19,11 +19,11 @@ All three versions play the same stereo menu music.
 | Wii | v512 | v513 | v514 | v518 |
 | vWii | v608 | v609 | v610 | |
 
-## SMG Wii Theme version 1
+## SMG Wii Theme v1.2
 
 A Super Mario Galaxy theme for the same seven System Menus (16:9), released separately from MKWii Globe:
 
-- **Comet Observatory sky** with a live 3D planet on every channel page. 74 planets from Super Mario Galaxy 1 and 2 are stored in the theme file and streamed in one at a time; a different planet slides in on each page change.
+- **Comet Observatory sky** with a live 3D planet on every channel page. 99 models from Super Mario Galaxy 1 and 2 are stored in the theme file and streamed in one at a time; the first model is randomized and preloaded before the first live frame, and a different model slides in on each page change.
 - **Message board**: each day you scroll to brings a new planet the same way.
 - **Channel ring**: the 12 channels sit in a ring around the planet, scaled down with their original rounded frames.
 - **Music**: the Super Mario Galaxy Title Theme, looping.
@@ -33,17 +33,19 @@ It uses the same Priiloader patch as Live Buttons r5.2 under the name "SMG Wii T
 
 ## Preview
 
-### SMG Wii Theme v1.1
+### SMG Wii Theme v1.2
 
-| Channel menu | Message board |
+| Introductory title and date | Clock and date |
 | --- | --- |
-| ![SMG channel ring around a live 3D planet against the Comet Observatory sky](media/smg-theme-menu.png) | ![Message board with a live SMG planet and Galaxy models on its buttons](media/smg-theme-board.png) |
+| ![Current SMG theme with black outlines around the Wii Menu title and date](media/smg-theme-menu.png) | ![White clock digits with black outlines against the Galaxy sky](media/smg-theme-clock.png) |
 
-Development screenshots from Wii Europe v514 in Dolphin. Planets are chosen from 74 SMG1/SMG2 models.
+![The 25 added Lumas, character heads, Boo Mario and Luigi, and miniature Starship Mario](media/smg-theme-models.png)
 
-**v1.1 fixes for regular Wii:** correctly scaled channel clipping, attached Disc Channel disc icon, clean channel frames during page scrolls and calendar transitions, and planet movement that follows the calendar arrow. All seven regional packages passed automated Dolphin tests with MMU enabled; these checks cover startup, streaming, rendering and memory. The vWii CSMs are unchanged from v1.
+Dolphin previews of the updated theme: the title/date image shows the new outlines, and the clock image is a fresh capture of the randomized-start release. The carousel contains 99 models: the original 74 planets plus 25 additions, including seven standard Luma colours, six character heads, Boo Mario and Luigi, special Lumas and miniature Starship Mario. Hungry and Comet Lumas hold their original stick-tip props and use corrected mouth visibility. Comet star centres are transparent in place of the original game's screen-capture refraction effect.
 
-**Upgrading from SMG v1:** install the new CSM for your exact console, region and version. Keep the existing matching SMG Priiloader hack enabled; its bytes and name are unchanged. The CSM and hack names retain `v1` for compatibility. Wii v512/v513/v518 have automated Dolphin coverage; the transition fixes were also checked interactively on Wii v514 in Dolphin. Hardware confirmation of the final fixes is pending.
+**v1.2 changes:** a random first model is preloaded during startup rather than arriving later; channel-corner backgrounds follow the actual pane positions during page and calendar transitions on Wii and vWii; the clock, date and introductory Wii Menu text have black outlines. The earlier disc-icon, clipping, memory and calendar-direction fixes are retained.
+
+**Upgrading from SMG v1/v1.1:** install the CSM for your exact console, region and menu version. Keep the existing matching SMG Priiloader hack enabled; its bytes and name remain unchanged. Theme filenames retain `v1` for compatibility. All seven regional packages are checked in Dolphin with MMU enabled, including startup, streaming, rendering, text-state restoration and memory. Page/calendar transition cleanup was also confirmed by the user on Wii EUR in Dolphin. Final hardware testing is pending.
 
 ### Live Buttons r5.2
 
