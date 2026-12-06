@@ -39,8 +39,6 @@ It uses the same Priiloader patch as Live Buttons r5.2 under the name "SMG Wii T
 | --- | --- |
 | ![Current SMG theme with black outlines around the Wii Menu title and date](media/smg-theme-menu.png) | ![White clock digits with black outlines against the Galaxy sky](media/smg-theme-clock.png) |
 
-![The 25 added Lumas, character heads, Boo Mario and Luigi, and miniature Starship Mario](media/smg-theme-models.png)
-
 Dolphin previews of the updated theme: the title/date image shows the new outlines, and the clock image is a fresh capture of the randomized-start release. The carousel contains 99 models: the original 74 planets plus 25 additions, including seven standard Luma colours, six character heads, Boo Mario and Luigi, special Lumas and miniature Starship Mario. Hungry and Comet Lumas hold their original stick-tip props and use corrected mouth visibility. Comet star centres are transparent in place of the original game's screen-capture refraction effect.
 
 **v1.2 changes:** a random first model is preloaded during startup rather than arriving later; channel-corner backgrounds follow the actual pane positions during page and calendar transitions on Wii and vWii; the clock, date and introductory Wii Menu text have black outlines. The earlier disc-icon, clipping, memory and calendar-direction fixes are retained.
